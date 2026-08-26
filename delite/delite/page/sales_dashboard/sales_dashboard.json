@@ -1,0 +1,47 @@
+{
+ "content": null,
+ "creation": "2026-08-25 06:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-08-25 06:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Delite",
+ "name": "sales-dashboard",
+ "owner": "Administrator",
+ "page_name": "sales-dashboard",
+ "roles": [
+  {
+   "role": "Sales Manager",
+   "docstatus": 0,
+   "doctype": "Has Role",
+   "idx": 1,
+   "parent": "sales-dashboard",
+   "parentfield": "roles",
+   "parenttype": "Page"
+  },
+  {
+   "role": "Sales User",
+   "docstatus": 0,
+   "doctype": "Has Role",
+   "idx": 2,
+   "parent": "sales-dashboard",
+   "parentfield": "roles",
+   "parenttype": "Page"
+  },
+  {
+   "role": "System Manager",
+   "docstatus": 0,
+   "doctype": "Has Role",
+   "idx": 3,
+   "parent": "sales-dashboard",
+   "parentfield": "roles",
+   "parenttype": "Page"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "DELITE Sales & Orders"
+}

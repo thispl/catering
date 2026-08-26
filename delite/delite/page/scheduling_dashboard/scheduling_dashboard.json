@@ -1,0 +1,41 @@
+{
+ "content": null,
+ "creation": "2026-08-25 15:23:30.059620",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-08-25 15:23:30.059620",
+ "modified_by": "Administrator",
+ "module": "Delite",
+ "name": "scheduling-dashboard",
+ "owner": "Administrator",
+ "page_name": "scheduling-dashboard",
+ "roles": [
+  {
+   "role": "Sales Manager"
+  },
+  {
+   "role": "Sales User"
+  },
+  {
+   "role": "Manufacturing Manager"
+  },
+  {
+   "role": "Manufacturing User"
+  },
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "Stock User"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "DELITE Scheduling"
+}

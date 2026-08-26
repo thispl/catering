@@ -1,0 +1,297 @@
+/* ===================================================================
+   NOTE: shell block duplicated a 4th time for pixel-parity across pages.
+   This is the strongest signal yet to extract sidebar/topbar/kpi/section
+   into a shared delite_shell.css before the Prompt-14 consistency pass.
+   =================================================================== */
+
+body.teampro-fullscreen #navbar,
+body.teampro-fullscreen .body-sidebar-container,
+body.teampro-fullscreen .body-sidebar { display: none !important; }
+
+body.teampro-fullscreen .page-scheduling-dashboard .page-head { display: none !important; }
+
+body.teampro-fullscreen .content.page-container { padding: 0 !important; margin: 0 !important; }
+
+body.teampro-fullscreen .layout-main-section-wrapper,
+body.teampro-fullscreen .layout-main-section { padding: 0 !important; margin: 0 !important; min-height: 100vh !important; }
+
+* { box-sizing: border-box; }
+
+.teampro-shell {
+	display: flex;
+	min-height: 100vh;
+	background: #f5f7fa;
+	font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.teampro-sidebar {
+	width: 240px;
+	flex-shrink: 0;
+	background: #fff;
+	border-right: 1px solid #e8e8e8;
+	position: fixed;
+	top: 0; left: 0; bottom: 0;
+	display: flex;
+	flex-direction: column;
+	padding: 20px 12px;
+	overflow-y: auto;
+	z-index: 50;
+}
+
+.teampro-logo { padding: 0 8px; margin-bottom: 24px; }
+
+.teampro-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+
+.teampro-nav-item {
+	display: flex; align-items: center; gap: 10px;
+	padding: 10px 12px; border-radius: 8px;
+	cursor: pointer; color: #252b35;
+	font-size: 13px; font-weight: 500;
+	transition: all 0.15s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative;
+}
+.teampro-nav-item i { font-size: 14px; width: 18px; text-align: center; color: #999; }
+.teampro-nav-item:hover { background: #f1f5f9; color: #334155; }
+.teampro-nav-item.active { background: #00004d; color: #fff; }
+.teampro-nav-item.active i { color: #fff; width: 18px; text-align: center; }
+.teampro-nav-item.active::before {
+	content: ""; position: absolute; left: 0; top: 8px; bottom: 8px;
+	width: 3px; border-radius: 2px; background: #f4a261;
+}
+.teampro-settings-item { margin-top: auto; border-top: 1px solid #f1f5f9; padding-top: 12px; }
+
+.teampro-main { flex: 1; margin-left: 240px; display: flex; flex-direction: column; min-height: 100vh; }
+
+.teampro-topbar {
+	position: sticky; top: 0; z-index: 40; background: #f5f7fa;
+	display: flex; align-items: center; justify-content: space-between;
+	padding: 20px 28px; gap: 16px; flex-wrap: wrap;
+}
+.teampro-title { font-size: 21px; font-weight: 800; color: #000000; }
+.teampro-subtitle { font-size: 12.5px; color: #888; margin-top: 2px; }
+.teampro-topbar-right { display: flex; align-items: center; gap: 12px; }
+
+.teampro-date-chip {
+	background: #fff; border: 1px solid #e8e8e8; border-radius: 8px;
+	padding: 9px 14px; font-size: 12px; font-weight: 600; color: #555;
+	display: flex; align-items: center; gap: 8px; white-space: nowrap;
+}
+
+.teampro-date-range {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	background: #fff;
+	border: 1px solid #e8e8e8;
+	border-radius: 8px;
+	padding: 4px 8px;
+}
+
+.teampro-date-input {
+	border: none;
+	outline: none;
+	font-size: 12px;
+	color: #334155;
+	width: 90px;
+	background: transparent;
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.teampro-date-sep {
+	color: #94a3b8;
+	font-size: 14px;
+}
+
+.teampro-search {
+	background: #fff; border: 1px solid #e8e8e8; border-radius: 8px;
+	padding: 9px 14px; display: flex; align-items: center; gap: 10px; width: 220px;
+}
+.teampro-search i { color: #aaa; font-size: 12px; }
+.teampro-search-input { border: none; outline: none; font-size: 12px; color: #333; width: 100%; background: transparent; }
+
+.teampro-icon-btn {
+	width: 38px; height: 38px; border-radius: 8px; background: #fff;
+	border: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: center;
+	color: #666; cursor: pointer; position: relative; flex-shrink: 0;
+}
+.teampro-icon-btn:hover { background: #f1f5f9; }
+
+.teampro-profile { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 8px 4px 4px; border-radius: 8px; }
+.teampro-profile:hover { background: #fff; }
+.teampro-avatar {
+	width: 36px; height: 36px; border-radius: 50%; background: #00004d; color: #fff;
+	font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.teampro-profile-text { line-height: 1.3; }
+.teampro-profile-name { font-size: 12.5px; font-weight: 700; color: #000000; white-space: nowrap; }
+.teampro-profile-role { font-size: 10.5px; color: #999; }
+
+.teampro-content { padding: 4px 28px 28px 28px; display: flex; flex-direction: column; gap: 16px; }
+.teampro-loading { text-align: center; }
+.teampro-spinner {
+	width: 40px; height: 40px; margin: 0 auto; border: 3px solid #e8e8e8;
+	border-top-color: #7c3aed; border-radius: 50%; animation: teampro-spin 0.8s linear infinite;
+}
+@keyframes teampro-spin { to { transform: rotate(360deg); } }
+
+.teampro-section { background: #fff; border-radius: 12px; padding: 20px 24px; border: 1px solid #e8e8e8; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+.teampro-recent-empty { text-align: center; color: #999; font-size: 12.5px; padding: 40px 0; }
+.teampro-btn-primary { background: #00004d; color: #fff; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; padding: 9px 16px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.teampro-btn-primary:hover { background: #000081; color: #fff; }
+
+.teampro-table-section { padding: 0; overflow-x: auto; }
+.teampro-table { width: 100%; border-collapse: collapse; }
+.teampro-table thead th {
+	text-align: left; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase;
+	letter-spacing: 0.4px; padding: 14px 16px; border-bottom: 1px solid #f0f0f0; background: #fafafc; white-space: nowrap;
+}
+.teampro-table tbody td { padding: 14px 16px; font-size: 12.5px; color: #333; border-bottom: 1px solid #f5f5f5; white-space: nowrap; }
+.teampro-table tbody tr:last-child td { border-bottom: none; }
+
+/* ===================================================================
+   Scheduling board
+   =================================================================== */
+
+.teampro-sched-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 16px 24px;
+}
+
+.teampro-sched-title {
+	font-size: 15px;
+	font-weight: 700;
+	color: #000000;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.teampro-sched-title i { color: #7c3aed; }
+
+.teampro-sched-controls {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.teampro-week-nav {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	background: #f1f5f9;
+	border-radius: 8px;
+	padding: 6px 6px;
+}
+
+.teampro-week-arrow {
+	width: 26px;
+	height: 26px;
+	border-radius: 6px;
+	background: #fff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	color: #555;
+	font-size: 11px;
+	border: 1px solid #e8e8e8;
+}
+.teampro-week-arrow:hover { background: #00004d; color: #fff; }
+
+.teampro-week-label {
+	font-size: 12.5px;
+	font-weight: 700;
+	color: #000000;
+	white-space: nowrap;
+	padding: 0 4px;
+}
+
+.teampro-sched-table-wrap {
+	padding: 0;
+}
+
+.teampro-sched-table th.teampro-day-col {
+	text-align: center;
+	line-height: 1.5;
+}
+.teampro-sched-table th.teampro-day-col span {
+	font-size: 13px;
+	color: #555;
+	text-transform: none;
+	font-weight: 700;
+}
+
+.teampro-sched-table td.teampro-day-cell {
+	text-align: center;
+	cursor: pointer;
+	min-width: 52px;
+	transition: background 0.12s ease;
+}
+.teampro-sched-table td.teampro-day-cell:hover {
+	background: #f1f5f9;
+}
+
+.teampro-day-qty {
+	display: inline-block;
+	min-width: 28px;
+	font-weight: 600;
+	color: #2a9d8f;
+}
+.teampro-day-qty:not(.has-value)::after {
+	content: "–";
+	color: #ccc;
+	font-weight: 400;
+}
+.teampro-day-qty.has-value::before {
+	content: "";
+}
+
+.teampro-day-input {
+	width: 56px;
+	text-align: center;
+	border: 1px solid #7c3aed;
+	border-radius: 6px;
+	padding: 3px 4px;
+	font-size: 12.5px;
+	outline: none;
+}
+
+.teampro-day-qty-loading {
+	color: #999;
+	font-size: 11px;
+}
+
+.teampro-sched-qty strong { color: #2a9d8f; }
+.teampro-open-qty strong { color: #f4a261; }
+
+.teampro-sched-legend {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	padding: 4px 8px;
+	font-size: 12px;
+	color: #666;
+	font-weight: 600;
+}
+.teampro-sched-legend span {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.teampro-legend-dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	display: inline-block;
+}
+
+/* ---------------- Responsive ---------------- */
+
+@media (max-width: 960px) {
+	.teampro-sidebar { display: none; }
+	.teampro-main { margin-left: 0; }
+}

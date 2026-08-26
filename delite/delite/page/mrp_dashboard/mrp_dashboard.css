@@ -1,0 +1,345 @@
+/* ===================================================================
+   NOTE: shell block duplicated a 6th time for pixel-parity across pages.
+   This is the strongest signal yet to extract sidebar/topbar/kpi/section
+   into a shared delite_shell.css before the Prompt-14 consistency pass.
+   =================================================================== */
+
+body.delite-fullscreen #navbar { display: none !important; }
+body.delite-fullscreen .page-mrp-dashboard .page-head { display: none !important; }
+body.delite-fullscreen .content.page-container { padding: 0 !important; margin: 0 !important; }
+body.delite-fullscreen .layout-main-section-wrapper,
+body.delite-fullscreen .layout-main-section { padding: 0 !important; margin: 0 !important; min-height: 100vh !important; }
+
+* { box-sizing: border-box; }
+
+.delite-shell {
+	display: flex;
+	min-height: 100vh;
+	background: #f7f7fb;
+	font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.delite-sidebar {
+	width: 224px;
+	flex-shrink: 0;
+	background: #fff;
+	border-right: 1px solid #ececec;
+	position: fixed;
+	top: 0; left: 0; bottom: 0;
+	display: flex;
+	flex-direction: column;
+	padding: 22px 14px;
+	overflow-y: auto;
+	z-index: 50;
+}
+
+.delite-logo { font-size: 20px; font-weight: 800; color: #1e1b4b; letter-spacing: 0.5px; padding: 0 10px; margin-bottom: 28px; }
+.delite-logo span { color: #f4a261; }
+.delite-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+
+.delite-nav-item {
+	display: flex; align-items: center; gap: 12px;
+	padding: 11px 14px; border-radius: 10px;
+	font-size: 13px; font-weight: 600; color: #555;
+	cursor: pointer; transition: all 0.15s ease; position: relative;
+}
+.delite-nav-item i { width: 16px; text-align: center; color: #999; }
+.delite-nav-item:hover { background: #f5f4fb; }
+.delite-nav-item.active { background: #1e1b4b; color: #fff; }
+.delite-nav-item.active i { color: #fff; }
+.delite-nav-item.active::before {
+	content: ""; position: absolute; left: 0; top: 8px; bottom: 8px;
+	width: 3px; border-radius: 2px; background: #f4a261;
+}
+.delite-settings-item { margin-top: 12px; border-top: 1px solid #f0f0f0; padding-top: 16px; }
+
+.delite-main { flex: 1; margin-left: 224px; display: flex; flex-direction: column; min-height: 100vh; }
+
+.delite-topbar {
+	position: sticky; top: 0; z-index: 40; background: #f7f7fb;
+	display: flex; align-items: center; justify-content: space-between;
+	padding: 20px 28px; gap: 16px; flex-wrap: wrap;
+}
+.delite-title { font-size: 21px; font-weight: 800; color: #1a1a2e; }
+.delite-subtitle { font-size: 12.5px; color: #888; margin-top: 2px; }
+.delite-topbar-right { display: flex; align-items: center; gap: 12px; }
+
+.delite-date-chip {
+	background: #fff; border: 1px solid #e8e8e8; border-radius: 8px;
+	padding: 9px 14px; font-size: 12px; font-weight: 600; color: #555;
+	display: flex; align-items: center; gap: 8px; white-space: nowrap;
+}
+
+.delite-search {
+	background: #fff; border: 1px solid #e8e8e8; border-radius: 8px;
+	padding: 9px 14px; display: flex; align-items: center; gap: 10px; width: 220px;
+}
+.delite-search i { color: #aaa; font-size: 12px; }
+.delite-search-input { border: none; outline: none; font-size: 12px; color: #333; width: 100%; background: transparent; }
+
+.delite-icon-btn {
+	width: 38px; height: 38px; border-radius: 8px; background: #fff;
+	border: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: center;
+	color: #666; cursor: pointer; position: relative; flex-shrink: 0;
+}
+.delite-icon-btn:hover { background: #f5f4fb; }
+
+.delite-profile { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 8px 4px 4px; border-radius: 8px; }
+.delite-profile:hover { background: #fff; }
+.delite-avatar {
+	width: 36px; height: 36px; border-radius: 50%; background: #1e1b4b; color: #fff;
+	font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.delite-profile-text { line-height: 1.3; }
+.delite-profile-name { font-size: 12.5px; font-weight: 700; color: #1a1a2e; white-space: nowrap; }
+.delite-profile-role { font-size: 10.5px; color: #999; }
+
+.delite-content { padding: 4px 28px 28px 28px; display: flex; flex-direction: column; gap: 16px; }
+.delite-loading { text-align: center; }
+.delite-spinner {
+	width: 40px; height: 40px; margin: 0 auto; border: 3px solid #e8e8e8;
+	border-top-color: #7c3aed; border-radius: 50%; animation: delite-spin 0.8s linear infinite;
+}
+@keyframes delite-spin { to { transform: rotate(360deg); } }
+
+.delite-section { background: #fff; border-radius: 12px; padding: 20px 24px; border: 1px solid #e8e8e8; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+.delite-recent-empty { text-align: center; color: #999; font-size: 12.5px; padding: 40px 0; }
+.delite-btn-primary { background: #1e1b4b; color: #fff; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; padding: 9px 16px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.delite-btn-primary:hover { background: #2a2660; color: #fff; }
+
+.delite-table-section { padding: 0; overflow-x: auto; }
+.delite-table { width: 100%; border-collapse: collapse; }
+.delite-table thead th {
+	text-align: left; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase;
+	letter-spacing: 0.4px; padding: 14px 16px; border-bottom: 1px solid #f0f0f0; background: #fafafc; white-space: nowrap;
+}
+.delite-table tbody td { padding: 14px 16px; font-size: 12.5px; color: #333; border-bottom: 1px solid #f5f5f5; white-space: nowrap; }
+.delite-table tbody tr:last-child td { border-bottom: none; }
+
+/* ===================================================================
+   Scheduling board
+   =================================================================== */
+
+.delite-sched-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 16px 24px;
+}
+
+.delite-sched-title {
+	font-size: 15px;
+	font-weight: 700;
+	color: #1a1a2e;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.delite-sched-title i { color: #7c3aed; }
+
+.delite-sched-controls {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.delite-week-nav {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	background: #f5f4fb;
+	border-radius: 8px;
+	padding: 6px 6px;
+}
+
+.delite-week-arrow {
+	width: 26px;
+	height: 26px;
+	border-radius: 6px;
+	background: #fff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	color: #555;
+	font-size: 11px;
+	border: 1px solid #e8e8e8;
+}
+.delite-week-arrow:hover { background: #1e1b4b; color: #fff; }
+
+.delite-week-label {
+	font-size: 12.5px;
+	font-weight: 700;
+	color: #1a1a2e;
+	white-space: nowrap;
+	padding: 0 4px;
+}
+
+.delite-sched-table-wrap {
+	padding: 0;
+}
+
+.delite-sched-table th.delite-day-col {
+	text-align: center;
+	line-height: 1.5;
+}
+.delite-sched-table th.delite-day-col span {
+	font-size: 13px;
+	color: #555;
+	text-transform: none;
+	font-weight: 700;
+}
+
+.delite-sched-table td.delite-day-cell {
+	text-align: center;
+	cursor: pointer;
+	min-width: 52px;
+	transition: background 0.12s ease;
+}
+.delite-sched-table td.delite-day-cell:hover {
+	background: #f5f4fb;
+}
+
+.delite-day-qty {
+	display: inline-block;
+	min-width: 28px;
+	font-weight: 600;
+	color: #2a9d8f;
+}
+.delite-day-qty:not(.has-value)::after {
+	content: "–";
+	color: #ccc;
+	font-weight: 400;
+}
+.delite-day-qty.has-value::before {
+	content: "";
+}
+
+.delite-day-input {
+	width: 56px;
+	text-align: center;
+	border: 1px solid #7c3aed;
+	border-radius: 6px;
+	padding: 3px 4px;
+	font-size: 12.5px;
+	outline: none;
+}
+
+.delite-day-qty-loading {
+	color: #999;
+	font-size: 11px;
+}
+
+.delite-sched-qty strong { color: #2a9d8f; }
+.delite-open-qty strong { color: #f4a261; }
+
+.delite-sched-legend {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	padding: 4px 8px;
+	font-size: 12px;
+	color: #666;
+	font-weight: 600;
+}
+.delite-sched-legend span {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.delite-legend-dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	display: inline-block;
+}
+
+/* ===================================================================
+   MRP-specific styles
+   =================================================================== */
+
+.delite-status-badge { display: inline-block; color: #fff; font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
+.delite-text-danger { color: #e63946; }
+.delite-table-subtext { font-size: 10.5px; color: #999; margin-top: 2px; font-weight: 400; white-space: normal; }
+
+.delite-mrp-controlbar {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 14px;
+	padding: 16px 24px;
+}
+
+.delite-mrp-planning {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.delite-mrp-planning label {
+	font-size: 11px;
+	font-weight: 700;
+	color: #999;
+	text-transform: uppercase;
+	letter-spacing: 0.4px;
+	margin: 0;
+}
+.delite-mrp-planning input {
+	width: 180px;
+}
+
+.delite-mrp-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+/* ---------------- Drawer (Ready for Cooking / Shortage) ---------------- */
+
+.delite-drawer-overlay { position: fixed; inset: 0; background: rgba(20,18,40,0.35); z-index: 60; }
+.delite-drawer {
+	position: fixed; top: 0; right: 0; bottom: 0; width: 460px; max-width: 92vw;
+	background: #f7f7fb; z-index: 70; overflow-y: auto; box-shadow: -8px 0 24px rgba(0,0,0,0.12);
+}
+.delite-drawer-header {
+	position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ececec;
+	padding: 22px 24px; display: flex; align-items: flex-start; justify-content: space-between; z-index: 1;
+}
+.delite-drawer-title { font-size: 18px; font-weight: 800; color: #1a1a2e; display: flex; align-items: center; gap: 8px; }
+.delite-drawer-title i { color: #7c3aed; }
+.delite-drawer-subtitle { font-size: 12px; color: #888; margin-top: 2px; }
+.delite-drawer-close {
+	width: 30px; height: 30px; border-radius: 50%; background: #f5f4fb; color: #666;
+	display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+}
+.delite-drawer-close:hover { background: #ececf5; }
+.delite-drawer-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.delite-drawer-section { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; padding: 16px 18px; }
+.delite-drawer-section-title { font-size: 12.5px; font-weight: 700; color: #1a1a2e; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.delite-drawer-section-title i { color: #7c3aed; }
+.delite-drawer-contact-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.delite-drawer-contact-grid div span { display: block; font-size: 10.5px; color: #999; margin-bottom: 3px; }
+.delite-drawer-contact-grid div strong { font-size: 12.5px; color: #333; }
+
+.delite-order-card {
+	cursor: pointer;
+	transition: box-shadow 0.15s ease;
+}
+.delite-order-card:hover {
+	box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+
+/* ---------------- Responsive ---------------- */
+
+@media (max-width: 1400px) {
+	.delite-kpi-row { grid-template-columns: repeat(3, 1fr) !important; }
+}
+@media (max-width: 960px) {
+	.delite-sidebar { display: none; }
+	.delite-main { margin-left: 0; }
+	.delite-drawer { width: 100vw; }
+}
