@@ -1,5 +1,9 @@
 import frappe
+import json
 from frappe.utils import flt, cint
+from erpnext.stock.doctype.material_request.material_request import make_request_for_quotation, make_purchase_order
+from erpnext.buying.doctype.purchase_order.purchase_order import make_purchase_receipt
+from erpnext.stock.doctype.purchase_receipt.purchase_receipt import make_purchase_invoice as make_pi_from_pr
 
 
 @frappe.whitelist()
@@ -75,12 +79,216 @@ def get_pipeline():
 
 
 # ---------------------------------------------------------------------
-# Material Requirement (shortage) view
+# Date helpers
+# ---------------------------------------------------------------------
+
+def _date_filter(column, from_date=None, to_date=None):
+	conditions = []
+	if from_date:
+		conditions.append(f"{column} >= {frappe.db.escape(from_date)}")
+	if to_date:
+		conditions.append(f"{column} <= {frappe.db.escape(to_date)}")
+	return " AND ".join(conditions)
+
+
+# ---------------------------------------------------------------------
+# Tab lists
+# ---------------------------------------------------------------------
+
+@frappe.whitelist()
+def get_material_requests(search=None, from_date=None, to_date=None, pending_for=None, limit=50, start=0):
+	"""Purchase Material Requests that are not fully ordered."""
+	filters = [
+		"mr.material_request_type = 'Purchase'",
+		"mr.status NOT IN ('Cancelled', 'Stopped')",
+	]
+	if pending_for in ("rfq", "po"):
+		filters.append("mr.docstatus = 1")
+	else:
+		filters.append("mr.docstatus != 2")
+	date_filter = _date_filter("mr.transaction_date", from_date, to_date)
+	if date_filter:
+		filters.append(date_filter)
+
+	filters_sql = " AND ".join(filters)
+	params = []
+	if search:
+		filters_sql += " AND (mr.name LIKE %s OR mri.item_code LIKE %s OR mri.item_name LIKE %s)"
+		params.extend([f"%{search}%", f"%{search}%", f"%{search}%"])
+
+	rows = frappe.db.sql(
+		f"""SELECT mr.name, mr.transaction_date, mr.schedule_date, mr.status, mr.docstatus,
+			COUNT(mri.name) as items, SUM(mri.qty) as total_qty
+		FROM `tabMaterial Request` mr
+		LEFT JOIN `tabMaterial Request Item` mri ON mri.parent = mr.name
+		WHERE {filters_sql}
+		GROUP BY mr.name
+		HAVING SUM(CASE WHEN mri.ordered_qty < mri.qty THEN 1 ELSE 0 END) > 0
+		ORDER BY mr.transaction_date DESC
+		LIMIT %s OFFSET %s""",
+		tuple(params) + (cint(limit), cint(start)),
+		as_dict=True,
+	)
+	return {"rows": rows, "total": len(rows)}
+
+
+@frappe.whitelist()
+def get_purchase_orders(search=None, from_date=None, to_date=None, pending_for=None, limit=50, start=0):
+	"""Purchase Orders pending a next document."""
+	filters = [
+		"po.docstatus != 2",
+		"po.status NOT IN ('Cancelled', 'Closed')",
+	]
+	date_filter = _date_filter("po.transaction_date", from_date, to_date)
+	if date_filter:
+		filters.append(date_filter)
+
+	if pending_for == "pi":
+		filters.append("po.per_billed < 100")
+	else:
+		filters.append("po.per_received < 100")
+
+	filters_sql = " AND ".join(filters)
+	params = []
+	if search:
+		filters_sql += " AND (po.name LIKE %s OR poi.item_code LIKE %s OR po.supplier LIKE %s)"
+		params.extend([f"%{search}%", f"%{search}%", f"%{search}%"])
+
+	rows = frappe.db.sql(
+		f"""SELECT po.name, po.transaction_date, po.supplier, po.status, po.docstatus,
+			po.per_received, po.per_billed, COUNT(poi.name) as items
+		FROM `tabPurchase Order` po
+		LEFT JOIN `tabPurchase Order Item` poi ON poi.parent = po.name
+		WHERE {filters_sql}
+		GROUP BY po.name
+		HAVING COUNT(poi.name) > 0
+		ORDER BY po.transaction_date DESC
+		LIMIT %s OFFSET %s""",
+		tuple(params) + (cint(limit), cint(start)),
+		as_dict=True,
+	)
+	return {"rows": rows, "total": len(rows)}
+
+
+@frappe.whitelist()
+def get_purchase_receipts(search=None, from_date=None, to_date=None, pending_for=None, limit=50, start=0):
+	"""Purchase Receipts pending a next document."""
+	filters = [
+		"pr.docstatus = 1",
+		"pr.status NOT IN ('Cancelled', 'Closed')",
+	]
+	date_filter = _date_filter("pr.posting_date", from_date, to_date)
+	if date_filter:
+		filters.append(date_filter)
+
+	filters.append("pr.per_billed < 100")
+
+	filters_sql = " AND ".join(filters)
+	params = []
+	if search:
+		filters_sql += " AND (pr.name LIKE %s OR pri.item_code LIKE %s OR pr.supplier LIKE %s)"
+		params.extend([f"%{search}%", f"%{search}%", f"%{search}%"])
+
+	rows = frappe.db.sql(
+		f"""SELECT pr.name, pr.posting_date, pr.supplier, pr.status, pr.per_billed,
+			COUNT(pri.name) as items
+		FROM `tabPurchase Receipt` pr
+		LEFT JOIN `tabPurchase Receipt Item` pri ON pri.parent = pr.name
+		WHERE {filters_sql}
+		GROUP BY pr.name
+		HAVING COUNT(pri.name) > 0
+		ORDER BY pr.posting_date DESC
+		LIMIT %s OFFSET %s""",
+		tuple(params) + (cint(limit), cint(start)),
+		as_dict=True,
+	)
+	return {"rows": rows, "total": len(rows)}
+
+
+@frappe.whitelist()
+def get_purchase_invoices(search=None, from_date=None, to_date=None, limit=50, start=0):
+	"""Purchase Invoices with outstanding amount."""
+	filters = [
+		"pi.docstatus = 1",
+		"pi.status != 'Cancelled'",
+		"pi.outstanding_amount > 0",
+	]
+	date_filter = _date_filter("pi.posting_date", from_date, to_date)
+	if date_filter:
+		filters.append(date_filter)
+
+	filters_sql = " AND ".join(filters)
+	params = []
+	if search:
+		filters_sql += " AND (pi.name LIKE %s OR pii.item_code LIKE %s OR pi.supplier LIKE %s)"
+		params.extend([f"%{search}%", f"%{search}%", f"%{search}%"])
+
+	rows = frappe.db.sql(
+		f"""SELECT pi.name, pi.posting_date, pi.supplier, pi.status, pi.outstanding_amount,
+			pi.grand_total, COUNT(pii.name) as items
+		FROM `tabPurchase Invoice` pi
+		LEFT JOIN `tabPurchase Invoice Item` pii ON pii.parent = pi.name
+		WHERE {filters_sql}
+		GROUP BY pi.name
+		HAVING COUNT(pii.name) > 0
+		ORDER BY pi.posting_date DESC
+		LIMIT %s OFFSET %s""",
+		tuple(params) + (cint(limit), cint(start)),
+		as_dict=True,
+	)
+	return {"rows": rows, "total": len(rows)}
+
+
+# ---------------------------------------------------------------------
+# Create next procurement document from source
+# ---------------------------------------------------------------------
+
+@frappe.whitelist()
+def create_rfq_from_mr(mr_name):
+	mr = frappe.get_doc("Material Request", mr_name)
+	if mr.docstatus == 0:
+		mr.flags.ignore_permissions = True
+		mr.submit()
+	rfq = make_request_for_quotation(mr_name)
+	return rfq.as_dict()
+
+
+@frappe.whitelist()
+def create_po_from_mr(mr_name, supplier=None):
+	mr = frappe.get_doc("Material Request", mr_name)
+	if mr.docstatus == 0:
+		mr.flags.ignore_permissions = True
+		mr.submit()
+	args = {"supplier": supplier} if supplier else {}
+	po = make_purchase_order(mr_name, args=args)
+	return po.as_dict()
+
+
+@frappe.whitelist()
+def create_pr_from_po(po_name):
+	po = frappe.get_doc("Purchase Order", po_name)
+	if po.docstatus != 1:
+		frappe.throw("Purchase Order must be submitted before creating Purchase Receipt.")
+	pr = make_purchase_receipt(po_name)
+	return pr.as_dict()
+
+
+@frappe.whitelist()
+def create_pi_from_pr(pr_name):
+	pr = frappe.get_doc("Purchase Receipt", pr_name)
+	if pr.docstatus != 1:
+		frappe.throw("Purchase Receipt must be submitted before creating Purchase Invoice.")
+	pi = make_pi_from_pr(pr_name)
+	return pi.as_dict()
+
+
+# ---------------------------------------------------------------------
+# Legacy material requirement (shortage) view - kept for compatibility
 # ---------------------------------------------------------------------
 
 @frappe.whitelist()
 def get_material_requirement(search=None, limit=50, start=0):
-	filters_sql = "mr.docstatus = 1 AND mr.status NOT IN ('Cancelled', 'Stopped') AND mri.ordered_qty < mri.qty"
+	filters_sql = "mr.docstatus = 1 AND mr.material_request_type = 'Purchase' AND mr.status NOT IN ('Cancelled', 'Stopped') AND mri.ordered_qty < mri.qty"
 	params = []
 	if search:
 		filters_sql += " AND mri.item_code LIKE %s"
@@ -102,7 +310,7 @@ def get_material_requirement(search=None, limit=50, start=0):
 		return {"rows": []}
 
 	warehouses = list({r.warehouse for r in rows if r.warehouse})
-	available_map, project_map = {}, {}
+	project_map = {}
 	if warehouses:
 		placeholders = ", ".join(["%s"] * len(warehouses))
 		wh_projects = frappe.db.sql(

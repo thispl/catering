@@ -71,20 +71,30 @@ def get_schedule_board(week_start=None, search=None):
 	}
 
 
-def _monday(d):
-	return add_days(d, -d.weekday())
+@frappe.whitelist()
+def get_schedules_for_row(sales_order_item):
+	"""Return all Delite Order Schedule records for a Sales Order Item row."""
+	schedules = frappe.db.sql(
+		"""SELECT schedule_date, qty
+		FROM `tabDelite Order Schedule`
+		WHERE sales_order_item = %s AND docstatus < 2
+		ORDER BY schedule_date ASC""",
+		sales_order_item,
+		as_dict=True,
+	)
+	return schedules
 
 
 @frappe.whitelist()
 def save_schedule(sales_order, sales_order_item, item_code, schedule_date, qty):
 	"""Upsert the allocation for one (order row, date). qty=0 deletes it.
-	Enforces: total scheduled across all dates <= the order row's qty."""
+	The linked Sales Order Item qty is automatically updated to the total
+	scheduled quantity by the Delite Order Schedule controller."""
 	qty = flt(qty)
 	schedule_date = getdate(schedule_date)
 
-	total_qty = flt(
-		frappe.db.get_value("Sales Order Item", sales_order_item, "qty") or 0
-	)
+	if qty < 0:
+		frappe.throw(_("Quantity cannot be negative."))
 
 	existing = frappe.db.get_value(
 		"Delite Order Schedule",
@@ -92,48 +102,45 @@ def save_schedule(sales_order, sales_order_item, item_code, schedule_date, qty):
 		"name",
 	)
 
-	other_scheduled = flt(
+	if qty <= 0:
+		if existing:
+			frappe.delete_doc("Delite Order Schedule", existing, ignore_permissions=True)
+	else:
+		project_warehouse = None
+		project = frappe.db.get_value("Sales Order", sales_order, "project")
+		if project:
+			project_warehouse = frappe.db.get_value(
+				"Warehouse", {"custom_project": project, "disabled": 0}, "name"
+			)
+
+		if existing:
+			doc = frappe.get_doc("Delite Order Schedule", existing)
+			doc.qty = qty
+			doc.project_warehouse = project_warehouse
+			doc.save(ignore_permissions=True)
+		else:
+			doc = frappe.new_doc("Delite Order Schedule")
+			doc.sales_order = sales_order
+			doc.sales_order_item = sales_order_item
+			doc.item_code = item_code
+			doc.schedule_date = schedule_date
+			doc.qty = qty
+			doc.project_warehouse = project_warehouse
+			doc.insert(ignore_permissions=True)
+
+	# Recalculate totals after the schedule record (and linked SO item) are saved.
+	new_total = flt(
 		frappe.db.sql(
 			"""SELECT SUM(qty) FROM `tabDelite Order Schedule`
-			WHERE sales_order_item = %s AND schedule_date != %s""",
-			(sales_order_item, schedule_date),
+			WHERE sales_order_item = %s AND docstatus < 2""",
+			sales_order_item,
 		)[0][0]
 		or 0
 	)
 
-	if other_scheduled + qty > total_qty + 0.001:
-		frappe.throw(
-			frappe._(
-				"Cannot schedule {0}. Only {1} is available to schedule for this item (order qty {2}, already scheduled elsewhere {3})."
-			).format(qty, max(total_qty - other_scheduled, 0), total_qty, other_scheduled)
-		)
-
-	project_warehouse = None
-	project = frappe.db.get_value("Sales Order", sales_order, "project")
-	if project:
-		project_warehouse = frappe.db.get_value(
-			"Warehouse", {"custom_project": project, "disabled": 0}, "name"
-		)
-
-	if qty <= 0:
-		if existing:
-			frappe.delete_doc("Delite Order Schedule", existing, ignore_permissions=True)
-		return {"scheduled_qty": other_scheduled, "open_qty": max(total_qty - other_scheduled, 0)}
-
-	if existing:
-		doc = frappe.get_doc("Delite Order Schedule", existing)
-		doc.qty = qty
-		doc.project_warehouse = project_warehouse
-		doc.save(ignore_permissions=True)
-	else:
-		doc = frappe.new_doc("Delite Order Schedule")
-		doc.sales_order = sales_order
-		doc.sales_order_item = sales_order_item
-		doc.item_code = item_code
-		doc.schedule_date = schedule_date
-		doc.qty = qty
-		doc.project_warehouse = project_warehouse
-		doc.insert(ignore_permissions=True)
-
-	new_total = other_scheduled + qty
+	total_qty = flt(frappe.db.get_value("Sales Order Item", sales_order_item, "qty") or 0)
 	return {"scheduled_qty": new_total, "open_qty": max(total_qty - new_total, 0)}
+
+
+def _monday(d):
+	return add_days(d, -d.weekday())

@@ -4,7 +4,7 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 0,
- "modified": "2026-08-25 15:23:30.059620",
+ "modified": "2026-08-26 16:30:00.000000",
  "modified_by": "Administrator",
  "module": "Delite",
  "name": "scheduling-dashboard",
@@ -37,5 +37,5 @@
  "standard": "Yes",
  "style": null,
  "system_page": 0,
- "title": "DELITE Scheduling"
+ "title": "TEAMPRO Scheduling"
 }

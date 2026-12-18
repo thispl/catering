@@ -271,12 +271,12 @@ def get_actions(from_date=None, to_date=None):
 
 def get_recent_activity(from_date=None, to_date=None):
     events = []
+    day = to_date or today()
 
-    so_date = _date_range_filter(from_date, to_date, "transaction_date")
-    pp_date = _date_range_filter(from_date, to_date, "posting_date")
-    pr_date = _date_range_filter(from_date, to_date, "posting_date")
-    wo_date = _date_range_filter(from_date, to_date, "planned_start_date")
-    dn_date = _date_range_filter(from_date, to_date, "posting_date")
+    so_date = {"transaction_date": day}
+    pp_date = {"posting_date": day}
+    pr_date = {"posting_date": day}
+    dn_date = {"posting_date": day}
 
     for row in frappe.db.get_all(
         "Sales Order",
@@ -326,24 +326,6 @@ def get_recent_activity(from_date=None, to_date=None):
                 "doctype": "Purchase Receipt",
                 "name": row.name,
                 "title": "Purchase Receipt",
-                "reference": row.name,
-                "date": row.modified,
-                "status": row.status,
-            }
-        )
-
-    for row in frappe.db.get_all(
-        "Work Order",
-        fields=["name", "production_item", "status", "modified"],
-        filters={"docstatus": ["!=", 2], **wo_date},
-        order_by="modified desc",
-        limit=5,
-    ):
-        events.append(
-            {
-                "doctype": "Work Order",
-                "name": row.name,
-                "title": "Cooking Started" if row.status == "In Process" else f"Cooking {row.status}",
                 "reference": row.name,
                 "date": row.modified,
                 "status": row.status,

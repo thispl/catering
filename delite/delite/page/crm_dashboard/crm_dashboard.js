@@ -19,18 +19,18 @@ window.TeamproNavItems = window.TeamproNavItems || [
 { label: "MRP", icon: "fa-cogs", route: ["mrp-dashboard"] },
 { label: "Procurement", icon: "fa-shopping-bag", route: ["procurement-dashboard"] },
 { label: "Inventory", icon: "fa-cubes", route: ["inventory-dashboard"] },
-{ label: "Production / Cooking", icon: "fa-fire", route: ["List", "Work Order"] },
-{ label: "Delivery & Billing", icon: "fa-truck", route: ["List", "Delivery Note"] },
-{ label: "Finance", icon: "fa-money", route: ["List", "Sales Invoice"] },
-{ label: "HR & Payroll", icon: "fa-id-card", route: ["List", "Employee"] },
-{ label: "Reports", icon: "fa-bar-chart", route: ["List", "Report"] },
+{ label: "Production / Cooking", icon: "fa-fire", route: ["cooking-dashboard"] },
+{ label: "Delivery & Billing", icon: "fa-truck", route: ["delivery-billing-dashboard"] },
+{ label: "Finance", icon: "fa-money", route: ["finance-dashboard"] },
+{ label: "HR & Payroll", icon: "fa-id-card", route: ["hr-payroll-dashboard"] },
+{ label: "Reports", icon: "fa-bar-chart", route: ["reports-dashboard"] },
 ];
 
 TeamproCRM = class TeamproCRM {
 constructor(wrapper) {
 this.wrapper = $(wrapper);
 this.page = this.wrapper.find(".layout-main-section");
-this.active_tab = "customers";
+this.active_tab = "leads";
 this.search = "";
 this.status_filter = "All";
 this.render();
@@ -67,13 +67,37 @@ bind_route_cleanup() {
 if (window._teampro_crm_cleanup_bound) return;
 window._teampro_crm_cleanup_bound = true;
 
+const DASHBOARDS = ["management-dashboard", "crm-dashboard", "menu-setup-dashboard", "sales-dashboard", "scheduling-dashboard", "mrp-dashboard", "procurement-dashboard", "inventory-dashboard", "cooking-dashboard", "delivery-billing-dashboard", "finance-dashboard", "hr-payroll-dashboard", "reports-dashboard", "settings-dashboard"];
+
+const ensure_list_style = () => {
+	if (!$("#teampro-list-style").length) {
+		$("<style id='teampro-list-style'>")
+			.text(`
+				body.teampro-list-fullscreen .body-sidebar-container,
+				body.teampro-list-fullscreen .body-sidebar,
+				body.teampro-list-fullscreen .workspace-sidebar,
+				body.teampro-list-fullscreen .standard-sidebar-wrapper {
+					display: none !important;
+				}
+			`)
+			.appendTo("head");
+	}
+};
+
 const apply = () => {
 const route = frappe.get_route_str();
-if (route === "crm-dashboard" || route === "management-dashboard") {
-$("body").addClass("teampro-fullscreen");
+const is_dashboard = DASHBOARDS.includes(route);
+ensure_list_style();
+
+if (is_dashboard) {
+$("body").removeClass("teampro-list-fullscreen").addClass("teampro-fullscreen");
 $("#navbar, .navbar, .body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper, .page-head, .layout-side-section").hide();
+} else if (route.startsWith("List/") || route.startsWith("Form/")) {
+$("body").removeClass("teampro-fullscreen").addClass("teampro-list-fullscreen");
+$("#navbar, .navbar, .page-head, .layout-side-section").show();
+$(".body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper").hide();
 } else {
-$("body").removeClass("teampro-fullscreen");
+$("body").removeClass("teampro-fullscreen teampro-list-fullscreen");
 $("#navbar, .navbar, .body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper, .page-head, .layout-side-section").show();
 }
 };
@@ -97,7 +121,7 @@ ${window.TeamproNavItems.map((item) => `
 </div>
 `).join("")}
 </nav>
-<div class="teampro-nav-item teampro-settings-item" data-route='["Workspaces"]'>
+<div class="teampro-nav-item teampro-settings-item" data-route='["settings-dashboard"]'>
 <i class="fa fa-cog"></i> <span>Settings</span>
 </div>
 `;
@@ -114,9 +138,14 @@ return `
 </div>
 <div class="teampro-topbar-right">
 <div class="teampro-date-range">
-<input type="date" id="teampro-crm-from-date" class="teampro-date-input" placeholder="From Date" />
-<span class="teampro-date-sep">→</span>
-<input type="date" id="teampro-crm-to-date" class="teampro-date-input" placeholder="To Date" />
+<div class="teampro-date-field">
+<label>From Date</label>
+<input type="date" class="teampro-date-input teampro-date-from" value="${this.from_date || ''}" />
+</div>
+<div class="teampro-date-field">
+<label>To Date</label>
+<input type="date" class="teampro-date-input teampro-date-to" value="${this.to_date || ''}" />
+</div>
 </div>
 <div class="teampro-profile">
 <div class="teampro-avatar">${initials}</div>
@@ -140,11 +169,27 @@ this.init_datepickers();
 }
 
 init_datepickers() {
-		const $from = this.page.find("#teampro-crm-from-date");
-		const $to = this.page.find("#teampro-crm-to-date");
+		const $from = this.page.find(".teampro-date-from");
+		const $to = this.page.find(".teampro-date-to");
 		if (!$from.length) return;
 		$from.on("change", (e) => { this.from_date = e.target.value; this.load_kpis(); this.fetch_list(); });
 		$to.on("change", (e) => { this.to_date = e.target.value; this.load_kpis(); this.fetch_list(); });
+
+		const today = frappe.datetime.get_today();
+		frappe.db.get_list("Fiscal Year", {
+			filters: {
+				year_start_date: ["<=", today],
+				year_end_date: [">=", today]
+			},
+			fields: ["year_start_date"],
+			limit: 1
+		}).then((r) => {
+			const fy = r && r[0];
+			this.from_date = fy ? fy.year_start_date : today;
+			this.to_date = today;
+			$from.val(this.from_date);
+			$to.val(this.to_date).trigger("change");
+		});
 	}
 
 load_kpis() {
@@ -168,6 +213,7 @@ const cards = [
 { label: "Total Leads", data: k.total_leads, icon: "fa-user-plus", color: "#7c3aed", route: "Lead", filters: this.from_date || this.to_date ? {"creation": this.from_date && this.to_date ? ["between", [this.from_date, this.to_date]] : this.from_date ? [">=", this.from_date] : ["<=", this.to_date]} : {} },
 { label: "New Leads", data: k.new_leads, icon: "fa-star-o", color: "#f4a261", route: "Lead", filters: {"creation": this.from_date && this.to_date ? ["between", [this.from_date, this.to_date]] : this.from_date ? [">=", this.from_date] : this.to_date ? ["<=", this.to_date] : [">=", frappe.datetime.month_start()]} },
 { label: "Opportunities", data: k.opportunities, icon: "fa-bullseye", color: "#4f7cac", route: "Opportunity", filters: {"status": ["not in", ["Lost", "Closed"]], ...(this.from_date || this.to_date ? {"transaction_date": this.from_date && this.to_date ? ["between", [this.from_date, this.to_date]] : this.from_date ? [">=", this.from_date] : ["<=", this.to_date]} : {})} },
+{ label: "Quotations", data: k.quotations, icon: "fa-file-text-o", color: "#7c3aed", route: "Quotation", filters: {"status": ["not in", ["Lost", "Cancelled"]], ...(this.from_date || this.to_date ? {"transaction_date": this.from_date && this.to_date ? ["between", [this.from_date, this.to_date]] : this.from_date ? [">=", this.from_date] : ["<=", this.to_date]} : {})} },
 { label: "Customers", data: k.customers, icon: "fa-users", color: "#2a9d8f", route: "Customer", filters: {"disabled": 0, ...(this.from_date || this.to_date ? {"creation": this.from_date && this.to_date ? ["between", [this.from_date, this.to_date]] : this.from_date ? [">=", this.from_date] : ["<=", this.to_date]} : {})} },
 { label: "Conversion Rate", data: k.conversion_rate, icon: "fa-line-chart", color: "#e63946", suffix: "%", route: "Lead", filters: {"status": "Converted", "creation": this.from_date && this.to_date ? ["between", [this.from_date, this.to_date]] : this.from_date ? [">=", this.from_date] : this.to_date ? ["<=", this.to_date] : [">=", frappe.datetime.month_start()]} },
 ];
@@ -231,9 +277,10 @@ this.fetch_list();
 
 get_tabs_html() {
 const tabs = [
-{ key: "customers", label: "Customers", icon: "fa-users" },
-{ key: "opportunities", label: "Opportunities", icon: "fa-bullseye" },
 { key: "leads", label: "Leads", icon: "fa-user-plus" },
+{ key: "opportunities", label: "Opportunities", icon: "fa-bullseye" },
+{ key: "quotations", label: "Quotations", icon: "fa-file-text-o" },
+{ key: "customers", label: "Customers", icon: "fa-users" },
 ];
 return `
 <div class="teampro-crm-toolbar">
@@ -278,7 +325,7 @@ this.fetch_list();
 });
 
 $content.on("click", ".teampro-new-btn", () => {
-		const doctype_map = { customers: "Customer", opportunities: "Opportunity", leads: "Lead" };
+		const doctype_map = { customers: "Customer", opportunities: "Opportunity", quotations: "Quotation", leads: "Lead" };
 		const doctype = doctype_map[this.active_tab];
 		frappe.new_doc(doctype, {
 			onload: () => {},
@@ -301,6 +348,7 @@ $wrap.html(`<div class="teampro-loading" style="padding: 60px 0;"><div class="te
 const method_map = {
 customers: "get_customers",
 opportunities: "get_opportunities",
+quotations: "get_quotations",
 leads: "get_leads",
 };
 const args = { search: this.search, from_date: this.from_date, to_date: this.to_date };
@@ -312,6 +360,7 @@ callback: (r) => {
 if (!r.message) return;
 if (this.active_tab === "customers") this.render_customers(r.message.rows);
 if (this.active_tab === "opportunities") this.render_opportunities(r.message.rows);
+if (this.active_tab === "quotations") this.render_quotations(r.message.rows);
 if (this.active_tab === "leads") this.render_leads(r.message.rows);
 },
 error: () => {
@@ -376,6 +425,36 @@ ${rows.map((o) => `
 <td>${frappe.format(o.opportunity_amount || 0, { fieldtype: "Currency" })}</td>
 <td>${frappe.datetime.str_to_user(o.transaction_date)}</td>
 <td><span class="teampro-status-badge" style="background:${status_colors[o.status] || "#999"};">${o.status}</span></td>
+</tr>
+`).join("")}
+</tbody>
+</table>
+</div>
+`);
+this.bind_row_open($wrap);
+}
+
+render_quotations(rows) {
+const $wrap = this.page.find(".teampro-crm-list-wrap");
+if (!rows.length) {
+$wrap.html(`<div class="teampro-empty">No quotations found.</div>`);
+return;
+}
+const status_colors = { Open: "#4f7cac", "Replied": "#7c3aed", "Partially Ordered": "#f4a261", "Ordered": "#2a9d8f", "Lost": "#e63946", Cancelled: "#999" };
+$wrap.html(`
+<div class="teampro-section teampro-table-section">
+<table class="teampro-table">
+<thead>
+<tr><th>Quotation</th><th>Customer</th><th>Amount</th><th>Date</th><th>Status</th></tr>
+</thead>
+<tbody>
+${rows.map((q) => `
+<tr class="teampro-table-row" data-doctype="Quotation" data-name="${q.name}">
+<td><strong>${q.name}</strong></td>
+<td>${frappe.utils.escape_html(q.customer_name || "-")}</td>
+<td>${frappe.format(q.grand_total || 0, { fieldtype: "Currency" })}</td>
+<td>${frappe.datetime.str_to_user(q.transaction_date)}</td>
+<td><span class="teampro-status-badge" style="background:${status_colors[q.status] || "#999"};">${q.status}</span></td>
 </tr>
 `).join("")}
 </tbody>

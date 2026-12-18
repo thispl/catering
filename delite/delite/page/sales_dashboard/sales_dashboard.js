@@ -19,11 +19,11 @@ window.TeamproNavItems = window.TeamproNavItems || [
 	{ label: "MRP", icon: "fa-cogs", route: ["mrp-dashboard"] },
 	{ label: "Procurement", icon: "fa-shopping-bag", route: ["procurement-dashboard"] },
 	{ label: "Inventory", icon: "fa-cubes", route: ["inventory-dashboard"] },
-	{ label: "Production / Cooking", icon: "fa-fire", route: ["List", "Work Order"] },
-	{ label: "Delivery & Billing", icon: "fa-truck", route: ["List", "Delivery Note"] },
-	{ label: "Finance", icon: "fa-money", route: ["List", "Sales Invoice"] },
-	{ label: "HR & Payroll", icon: "fa-id-card", route: ["List", "Employee"] },
-	{ label: "Reports", icon: "fa-bar-chart", route: ["List", "Report"] },
+	{ label: "Production / Cooking", icon: "fa-fire", route: ["cooking-dashboard"] },
+	{ label: "Delivery & Billing", icon: "fa-truck", route: ["delivery-billing-dashboard"] },
+	{ label: "Finance", icon: "fa-money", route: ["finance-dashboard"] },
+	{ label: "HR & Payroll", icon: "fa-id-card", route: ["hr-payroll-dashboard"] },
+	{ label: "Reports", icon: "fa-bar-chart", route: ["reports-dashboard"] },
 ];
 
 TeamproSales = class TeamproSales {
@@ -67,13 +67,37 @@ TeamproSales = class TeamproSales {
 		if (window._teampro_sales_cleanup_bound) return;
 		window._teampro_sales_cleanup_bound = true;
 
+		const DASHBOARDS = ["management-dashboard", "crm-dashboard", "menu-setup-dashboard", "sales-dashboard", "scheduling-dashboard", "mrp-dashboard", "procurement-dashboard", "inventory-dashboard", "cooking-dashboard", "delivery-billing-dashboard", "finance-dashboard", "hr-payroll-dashboard", "reports-dashboard", "settings-dashboard"];
+
+		const ensure_list_style = () => {
+			if (!$("#teampro-list-style").length) {
+				$("<style id='teampro-list-style'>")
+					.text(`
+						body.teampro-list-fullscreen .body-sidebar-container,
+						body.teampro-list-fullscreen .body-sidebar,
+						body.teampro-list-fullscreen .workspace-sidebar,
+						body.teampro-list-fullscreen .standard-sidebar-wrapper {
+							display: none !important;
+						}
+					`)
+					.appendTo("head");
+			}
+		};
+
 		const apply = () => {
 			const route = frappe.get_route_str();
-			if (route === "sales-dashboard" || route === "management-dashboard" || route === "crm-dashboard") {
-				$("body").addClass("teampro-fullscreen");
+			const is_dashboard = DASHBOARDS.includes(route);
+			ensure_list_style();
+
+			if (is_dashboard) {
+				$("body").removeClass("teampro-list-fullscreen").addClass("teampro-fullscreen");
 				$("#navbar, .navbar, .body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper, .page-head, .layout-side-section").hide();
+			} else if (route.startsWith("List/") || route.startsWith("Form/")) {
+				$("body").removeClass("teampro-fullscreen").addClass("teampro-list-fullscreen");
+				$("#navbar, .navbar, .page-head, .layout-side-section").show();
+				$(".body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper").hide();
 			} else {
-				$("body").removeClass("teampro-fullscreen");
+				$("body").removeClass("teampro-fullscreen teampro-list-fullscreen");
 				$("#navbar, .navbar, .body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper, .page-head, .layout-side-section").show();
 			}
 		};
@@ -97,7 +121,7 @@ TeamproSales = class TeamproSales {
 					</div>
 				`).join("")}
 			</nav>
-			<div class="teampro-nav-item teampro-settings-item" data-route='["Workspaces"]'>
+			<div class="teampro-nav-item teampro-settings-item" data-route='["settings-dashboard"]'>
 				<i class="fa fa-cog"></i> <span>Settings</span>
 			</div>
 		`;
@@ -114,9 +138,14 @@ TeamproSales = class TeamproSales {
 			</div>
 			<div class="teampro-topbar-right">
 				<div class="teampro-date-range">
-					<input type="date" id="teampro-sales-from-date" class="teampro-date-input" placeholder="From Date" />
-					<span class="teampro-date-sep">→</span>
-					<input type="date" id="teampro-sales-to-date" class="teampro-date-input" placeholder="To Date" />
+					<div class="teampro-date-field">
+						<label>From Date</label>
+						<input type="date" class="teampro-date-input teampro-date-from" value="${this.from_date || ''}" />
+					</div>
+					<div class="teampro-date-field">
+						<label>To Date</label>
+						<input type="date" class="teampro-date-input teampro-date-to" value="${this.to_date || ''}" />
+					</div>
 				</div>
 <div class="teampro-profile">
 					<div class="teampro-avatar">${initials}</div>
@@ -140,11 +169,27 @@ this.init_datepickers();
 	}
 
 	init_datepickers() {
-		const $from = this.page.find("#teampro-sales-from-date");
-		const $to = this.page.find("#teampro-sales-to-date");
+		const $from = this.page.find(".teampro-date-from");
+		const $to = this.page.find(".teampro-date-to");
 		if (!$from.length) return;
 		$from.on("change", (e) => { this.from_date = e.target.value; this.load_kpis(); this.fetch_orders(); });
 		$to.on("change", (e) => { this.to_date = e.target.value; this.load_kpis(); this.fetch_orders(); });
+
+		const today = frappe.datetime.get_today();
+		frappe.db.get_list("Fiscal Year", {
+			filters: {
+				year_start_date: ["<=", today],
+				year_end_date: [">=", today]
+			},
+			fields: ["year_start_date"],
+			limit: 1
+		}).then((r) => {
+			const fy = r && r[0];
+			this.from_date = fy ? fy.year_start_date : today;
+			this.to_date = today;
+			$from.val(this.from_date);
+			$to.val(this.to_date).trigger("change");
+		});
 	}
 
 	// -----------------------------------------------------------------
@@ -175,7 +220,7 @@ this.init_datepickers();
 			{ label: "Avg Order Value", data: k.avg_order_value, icon: "fa-line-chart", color: "#7c3aed", route: "Sales Order", filters: {"docstatus": ["!=", 2], ...(this.from_date || this.to_date ? {"transaction_date": this.from_date && this.to_date ? ["between", [this.from_date, this.to_date]] : this.from_date ? [">=", this.from_date] : ["<=", this.to_date]} : {})} },
 		];
 		const html = `
-			<div class="teampro-kpi-row" style="grid-template-columns: repeat(4, 1fr);">
+			<div class="teampro-kpi-row" style="grid-template-columns: repeat(6, 1fr);">
 				${cards.map((c) => `
 					<div class="teampro-kpi-card" data-route="${c.route}" data-filters='${JSON.stringify(c.filters || {})}'>
 						<div class="teampro-kpi-top">
@@ -381,7 +426,7 @@ this.init_datepickers();
 					<div><span>Open</span><strong>${d.open_qty}</strong></div>
 				</div>
 
-				${d.project ? `
+				${(d.project && d.project_warehouse) ? `
 					<div class="teampro-drawer-section">
 						<div class="teampro-drawer-section-title"><i class="fa fa-folder-open-o"></i> Project & Warehouse</div>
 						<div class="teampro-drawer-contact-grid">
@@ -389,16 +434,18 @@ this.init_datepickers();
 							<div><span>Project Warehouse</span><strong>${frappe.utils.escape_html(d.project_warehouse || "-")}</strong></div>
 						</div>
 					</div>
-				` : `
+				` : ""}
+
+				${d.docstatus === 0 ? `
 					<div class="teampro-drawer-section teampro-confirm-banner">
 						<div class="teampro-drawer-section-title"><i class="fa fa-exclamation-triangle"></i> Not confirmed yet</div>
-						<p style="font-size:12.5px; color:#777; margin-bottom:12px;">Confirming will submit this order and automatically create its Project and Project Warehouse — nothing to set up manually.</p>
+						<p style="font-size:12.5px; color:#777; margin-bottom:12px;">Confirming will submit this order. Project and Project Warehouse are already created.</p>
 						<button class="btn btn-sm teampro-btn-primary teampro-confirm-order-btn" data-name="${d.name}">Confirm Order</button>
 					</div>
-				`}
+				` : ""}
 
 				<div class="teampro-drawer-section">
-					<div class="teampro-drawer-section-title"><i class="fa fa-cutlery"></i> Menu / Bundle Items</div>
+					<div class="teampro-drawer-section-title"><i class="fa fa-cutlery"></i> Menu</div>
 					<table class="teampro-table teampro-table-compact">
 						<thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
 						<tbody>
@@ -425,7 +472,7 @@ this.init_datepickers();
 
 	confirm_order(name) {
 		frappe.confirm(
-			__("Confirm this Sales Order? This will submit it and create the Project Warehouse."),
+			__("Confirm this Sales Order? This will submit it."),
 			() => {
 				frappe.call({
 					method: "delite.delite.page.sales_dashboard.sales_dashboard.confirm_sales_order",
@@ -463,7 +510,9 @@ this.init_datepickers();
 				{ fieldtype: "Date", fieldname: "order_date", label: __("Order Date"), default: frappe.datetime.get_today(), reqd: 1 },
 				{ fieldtype: "Column Break" },
 				{ fieldtype: "Date", fieldname: "delivery_date", label: __("Delivery Date"), reqd: 1 },
-				{ fieldtype: "Section Break", label: __("Menu / Bundle Items") },
+				{ fieldtype: "Section Break", label: __("Project") },
+				{ fieldtype: "Data", fieldname: "project_name", label: __("Project Name"), reqd: 1 },
+				{ fieldtype: "Section Break", label: __("Menu") },
 				{ fieldtype: "HTML", fieldname: "items_html" },
 			],
 			primary_action_label: __("Create Order"),
@@ -553,10 +602,11 @@ this.init_datepickers();
 				customer: values.customer,
 				order_date: values.order_date,
 				delivery_date: values.delivery_date,
+				project_name: values.project_name,
 				items: this.new_order_items,
 			},
 			freeze: true,
-			freeze_message: __("Creating order..."),
+			freeze_message: __("Creating order and project warehouse..."),
 			callback: (r) => {
 				if (r.message) {
 					dialog.hide();

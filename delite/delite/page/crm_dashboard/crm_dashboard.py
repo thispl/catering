@@ -203,6 +203,15 @@ def get_kpis(from_date=None, to_date=None):
 	elif to_date:
 		cust_df = {"creation": ["<=", getdate(to_date)]}
 
+	# Build date filter for Quotation (transaction_date field)
+	quot_df = {}
+	if from_date and to_date:
+		quot_df = {"transaction_date": ["between", [getdate(from_date), getdate(to_date)]]}
+	elif from_date:
+		quot_df = {"transaction_date": [">=", getdate(from_date)]}
+	elif to_date:
+		quot_df = {"transaction_date": ["<=", getdate(to_date)]}
+
 	# Total Leads - apply date filter if provided
 	total_leads = cint(frappe.db.count("Lead", lead_df)) if lead_df else cint(frappe.db.count("Lead"))
 
@@ -225,6 +234,9 @@ def get_kpis(from_date=None, to_date=None):
 		frappe.db.count("Customer", {"disabled": 0, "creation": [">=", month_start]})
 	)
 
+	# Quotations - apply date filter
+	total_quotations = cint(frappe.db.count("Quotation", {"docstatus": ["!=", 2], **quot_df}))
+
 	# Conversion Rate - apply date filter
 	converted_this_month = cint(
 		frappe.db.count("Lead", {"status": "Converted", **lead_df}) if lead_df
@@ -238,9 +250,34 @@ def get_kpis(from_date=None, to_date=None):
 		"total_leads": {"value": total_leads, "trend": lead_trend, "trend_label": "vs last month"},
 		"new_leads": {"value": new_leads_this_month, "trend": lead_trend, "trend_label": "vs last month"},
 		"opportunities": {"value": total_opportunities, "trend": 0, "trend_label": "open"},
+		"quotations": {"value": total_quotations, "trend": 0, "trend_label": "open"},
 		"customers": {"value": total_customers, "trend": new_customers_this_month, "trend_label": "new this month"},
 		"conversion_rate": {"value": conversion_rate, "trend": 0, "trend_label": "this month"},
 	}
+
+
+@frappe.whitelist()
+def get_quotations(search=None, status=None, limit=50, start=0, from_date=None, to_date=None):
+	filters = {"docstatus": ["!=", 2]}
+	if status and status != "All":
+		filters["status"] = status
+	if search:
+		filters["customer_name"] = ["like", f"%{search}%"]
+	_date_filter(filters, from_date, to_date, "transaction_date")
+
+	rows = frappe.get_all(
+		"Quotation",
+		fields=[
+			"name", "customer_name", "status", "transaction_date",
+			"grand_total", "modified",
+		],
+		filters=filters,
+		order_by="modified desc",
+		limit_page_length=cint(limit),
+		limit_start=cint(start),
+	)
+	total = frappe.db.count("Quotation", filters)
+	return {"rows": rows, "total": total}
 
 
 def _pct_change(curr, prev):

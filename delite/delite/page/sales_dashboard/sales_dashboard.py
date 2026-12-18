@@ -277,9 +277,10 @@ def _has_field(doctype, fieldname):
 # ---------------------------------------------------------------------
 
 @frappe.whitelist()
-def create_sales_order(customer, delivery_date, items, order_date=None):
+def create_sales_order(customer, delivery_date, items, order_date=None, project_name=None):
 	"""Simplified create: items = [{item_code, qty, rate}]. No Blanket Order
-	involved anywhere in this flow, per the master prompt."""
+	involved anywhere in this flow, per the master prompt.
+	Also creates the linked Project and Project Warehouse immediately."""
 	if isinstance(items, str):
 		items = frappe.parse_json(items)
 	if not items:
@@ -299,7 +300,15 @@ def create_sales_order(customer, delivery_date, items, order_date=None):
 		})
 
 	so.insert(ignore_permissions=False)
-	return {"name": so.name}
+
+	project_id = _ensure_project(so, project_name)
+	warehouse_name = _ensure_project_warehouse(so, project_id)
+
+	return {
+		"name": so.name,
+		"project": project_id,
+		"project_warehouse": warehouse_name,
+	}
 
 
 @frappe.whitelist()
@@ -318,12 +327,12 @@ def confirm_sales_order(sales_order):
 	return {"project": project_name, "project_warehouse": warehouse_name}
 
 
-def _ensure_project(so):
+def _ensure_project(so, project_name=None):
 	if so.project:
 		return so.project
 
 	project = frappe.new_doc("Project")
-	project.project_name = f"{so.name} - {so.customer_name}"
+	project.project_name = project_name or f"{so.name} - {so.customer_name}"
 	project.customer = so.customer
 	project.expected_start_date = so.transaction_date
 	project.expected_end_date = so.delivery_date
@@ -340,12 +349,61 @@ def _ensure_project_warehouse(so, project_name):
 		return existing
 
 	company = so.company or frappe.defaults.get_user_default("company")
-	abbr = frappe.db.get_value("Company", company, "abbr")
+	company_abbr = frappe.get_cached_value("Company", company, "abbr") if company else ""
+
+	warehouse_name = f"{so.name}-{project_name}-{company_abbr}"
 
 	warehouse = frappe.new_doc("Warehouse")
-	warehouse.warehouse_name = f"{so.name} - Project Warehouse"
+	warehouse.warehouse_name = warehouse_name
+	warehouse.name = warehouse_name
+	warehouse.flags.name_set = True
 	warehouse.company = company
 	warehouse.custom_project = project_name
 	warehouse.insert(ignore_permissions=True)
 
 	return warehouse.name
+
+
+def create_warehouse_on_submit(doc, method=None):
+	"""Create linked Project and Warehouse when a Sales Order is submitted."""
+	project_name = _ensure_project(doc)
+	_ensure_project_warehouse(doc, project_name)
+
+
+def delete_linked_project_and_warehouse(doc, method=None):
+	"""Called from doc_events on Sales Order on_cancel / on_trash.
+	Removes the linked Project and Project Warehouse that were created
+	when the order was created."""
+	if not doc.project:
+		return
+
+	project = doc.project
+
+	# remove warehouse(s) tied to this project
+	warehouses = frappe.get_all(
+		"Warehouse",
+		filters={"custom_project": project},
+		pluck="name",
+	)
+	for wh in warehouses:
+		try:
+			frappe.delete_doc("Warehouse", wh, force=1, ignore_permissions=True)
+		except Exception:
+			frappe.log_error(
+				title="Delete Project Warehouse",
+				message=frappe.get_traceback(),
+			)
+
+	# remove project
+	try:
+		frappe.delete_doc("Project", project, force=1, ignore_permissions=True)
+	except Exception:
+		frappe.log_error(
+			title="Delete Project",
+			message=frappe.get_traceback(),
+		)
+
+	# clear the link on the sales order when cancelling so the doc is
+	# not left pointing at a deleted project
+	if method == "on_cancel":
+		doc.project = None

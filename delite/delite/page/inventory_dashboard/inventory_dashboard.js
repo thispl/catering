@@ -1,16 +1,14 @@
 frappe.pages["inventory-dashboard"].on_page_load = function (wrapper) {
 	frappe.ui.make_app_page({
 		parent: wrapper,
-		title: __("DELITE Inventory"),
+		title: __("TEAMPRO Inventory"),
 		single_column: true,
 	});
 
-	new Delite.Inventory(wrapper);
+	new TeamproInventory(wrapper);
 };
 
-Delite = window.Delite || {};
-
-Delite.NAV_ITEMS = Delite.NAV_ITEMS || [
+window.TeamproNavItems = window.TeamproNavItems || [
 	{ label: "Dashboard", icon: "fa-home", route: ["management-dashboard"] },
 	{ label: "CRM", icon: "fa-users", route: ["crm-dashboard"] },
 	{ label: "Menu Setup", icon: "fa-cutlery", route: ["menu-setup-dashboard"] },
@@ -19,35 +17,37 @@ Delite.NAV_ITEMS = Delite.NAV_ITEMS || [
 	{ label: "MRP", icon: "fa-cogs", route: ["mrp-dashboard"] },
 	{ label: "Procurement", icon: "fa-shopping-bag", route: ["procurement-dashboard"] },
 	{ label: "Inventory", icon: "fa-cubes", route: ["inventory-dashboard"] },
-	{ label: "Production / Cooking", icon: "fa-fire", route: ["List", "Work Order"] },
-	{ label: "Delivery & Billing", icon: "fa-truck", route: ["List", "Delivery Note"] },
-	{ label: "Finance", icon: "fa-money", route: ["List", "Sales Invoice"] },
-	{ label: "HR & Payroll", icon: "fa-id-card", route: ["List", "Employee"] },
-	{ label: "Reports", icon: "fa-bar-chart", route: ["List", "Report"] },
+	{ label: "Production / Cooking", icon: "fa-fire", route: ["cooking-dashboard"] },
+	{ label: "Delivery & Billing", icon: "fa-truck", route: ["delivery-billing-dashboard"] },
+	{ label: "Finance", icon: "fa-money", route: ["finance-dashboard"] },
+	{ label: "HR & Payroll", icon: "fa-id-card", route: ["hr-payroll-dashboard"] },
+	{ label: "Reports", icon: "fa-bar-chart", route: ["reports-dashboard"] },
 ];
 
-Delite.Inventory = class DeliteInventory {
+TeamproInventory = class TeamproInventory {
 	constructor(wrapper) {
 		this.wrapper = $(wrapper);
 		this.page = this.wrapper.find(".layout-main-section");
 		this.search = "";
+		this.from_date = "";
+		this.to_date = "";
 		this.render();
 	}
 
 	render() {
 		this.wrapper.find(".page-head").hide();
-		$("body").addClass("delite-fullscreen");
+		$("body").addClass("teampro-fullscreen");
 		this.bind_route_cleanup();
 
 		this.page.empty();
 		this.page.html(`
-			<div class="delite-shell">
-				<aside class="delite-sidebar">${this.get_sidebar_html()}</aside>
-				<div class="delite-main">
-					<header class="delite-topbar">${this.get_topbar_html()}</header>
-					<div class="delite-content">
-						<div class="delite-loading" style="padding: 80px 0;">
-							<div class="delite-spinner"></div>
+			<div class="teampro-shell">
+				<aside class="teampro-sidebar">${this.get_sidebar_html()}</aside>
+				<div class="teampro-main">
+					<header class="teampro-topbar">${this.get_topbar_html()}</header>
+					<div class="teampro-content">
+						<div class="teampro-loading" style="padding: 80px 0;">
+							<div class="teampro-spinner"></div>
 							<p style="margin-top: 16px; color: #888;">Loading Inventory...</p>
 						</div>
 					</div>
@@ -55,20 +55,53 @@ Delite.Inventory = class DeliteInventory {
 			</div>
 		`);
 		this.bind_shell_events();
+		this.init_datepickers();
 		this.load_kpis();
 		this.load_body();
 	}
 
 	bind_route_cleanup() {
-		if (Delite._inv_cleanup_bound) return;
-		Delite._inv_cleanup_bound = true;
-		frappe.router.on("change", () => {
-			if (frappe.get_route_str() !== "inventory-dashboard") {
-				$("body").removeClass("delite-fullscreen");
-			} else {
-				$("body").addClass("delite-fullscreen");
+		if (window._teampro_inventory_cleanup_bound) return;
+		window._teampro_inventory_cleanup_bound = true;
+
+		const DASHBOARDS = ["management-dashboard", "crm-dashboard", "menu-setup-dashboard", "sales-dashboard", "scheduling-dashboard", "mrp-dashboard", "procurement-dashboard", "inventory-dashboard", "cooking-dashboard", "delivery-billing-dashboard", "finance-dashboard", "hr-payroll-dashboard", "reports-dashboard", "settings-dashboard"];
+
+		const ensure_list_style = () => {
+			if (!$("#teampro-list-style").length) {
+				$("<style id='teampro-list-style'>")
+					.text(`
+						body.teampro-list-fullscreen .body-sidebar-container,
+						body.teampro-list-fullscreen .body-sidebar,
+						body.teampro-list-fullscreen .workspace-sidebar,
+						body.teampro-list-fullscreen .standard-sidebar-wrapper {
+							display: none !important;
+						}
+					`)
+					.appendTo("head");
 			}
-		});
+		};
+
+		const apply = () => {
+			const route = frappe.get_route_str();
+			const is_dashboard = DASHBOARDS.includes(route);
+			ensure_list_style();
+
+			if (is_dashboard) {
+				$("body").removeClass("teampro-list-fullscreen").addClass("teampro-fullscreen");
+				$("#navbar, .navbar, .body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper, .page-head, .layout-side-section").hide();
+			} else if (route.startsWith("List/") || route.startsWith("Form/")) {
+				$("body").removeClass("teampro-fullscreen").addClass("teampro-list-fullscreen");
+				$("#navbar, .navbar, .page-head, .layout-side-section").show();
+				$(".body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper").hide();
+			} else {
+				$("body").removeClass("teampro-fullscreen teampro-list-fullscreen");
+				$("#navbar, .navbar, .body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper, .page-head, .layout-side-section").show();
+			}
+		};
+
+		frappe.router.on("change", apply);
+		$(window).on("popstate", () => setTimeout(apply, 100));
+		apply();
 	}
 
 	// -----------------------------------------------------------------
@@ -77,15 +110,15 @@ Delite.Inventory = class DeliteInventory {
 
 	get_sidebar_html() {
 		return `
-			<div class="delite-logo">DELITE<span>.</span></div>
-			<nav class="delite-nav">
-				${Delite.NAV_ITEMS.map((item) => `
-					<div class="delite-nav-item ${item.label === "Inventory" ? "active" : ""}" data-route='${JSON.stringify(item.route)}'>
+			<div class="teampro-logo"><img src="/assets/delite/TEAMPRO_New.png" alt="TEAMPRO" style="width: 120px; height: auto;" /></div>
+			<nav class="teampro-nav">
+				${window.TeamproNavItems.map((item) => `
+					<div class="teampro-nav-item ${item.label === "Inventory" ? "active" : ""}" data-route='${JSON.stringify(item.route)}'>
 						<i class="fa ${item.icon}"></i> <span>${item.label}</span>
 					</div>
 				`).join("")}
 			</nav>
-			<div class="delite-nav-item delite-settings-item" data-route='["Workspaces"]'>
+			<div class="teampro-nav-item teampro-settings-item" data-route='["settings-dashboard"]'>
 				<i class="fa fa-cog"></i> <span>Settings</span>
 			</div>
 		`;
@@ -93,23 +126,28 @@ Delite.Inventory = class DeliteInventory {
 
 	get_topbar_html() {
 		const user = frappe.session.user_fullname || frappe.session.user;
-		const today_fmt = frappe.datetime.str_to_user(frappe.datetime.get_today());
-		const role = (frappe.user_roles || []).find((r) => !["All", "Guest"].includes(r)) || "User";
 		const initials = frappe.utils.escape_html(user).split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
 		return `
-			<div class="delite-topbar-left">
-				<div class="delite-title">Inventory</div>
-				<div class="delite-subtitle">Raw material status and stock-arrival notifications</div>
+			<div class="teampro-topbar-left">
+				<div class="teampro-title">Inventory & RM Notification</div>
+				<div class="teampro-subtitle">Raw material status and stock-arrival notifications</div>
 			</div>
-			<div class="delite-topbar-right">
-				<div class="delite-date-chip"><i class="fa fa-calendar"></i> ${today_fmt}</div>
-				<div class="delite-icon-btn" title="Help"><i class="fa fa-question-circle-o"></i></div>
-				<div class="delite-profile">
-					<div class="delite-avatar">${initials}</div>
-					<div class="delite-profile-text">
-						<div class="delite-profile-name">${frappe.utils.escape_html(user)}</div>
-						<div class="delite-profile-role">${frappe.utils.escape_html(role)}</div>
+			<div class="teampro-topbar-right">
+				<div class="teampro-date-range">
+					<div class="teampro-date-field">
+						<label>From Date</label>
+						<input type="date" class="teampro-date-input teampro-date-from" value="${this.from_date || ""}" />
+					</div>
+					<div class="teampro-date-field">
+						<label>To Date</label>
+						<input type="date" class="teampro-date-input teampro-date-to" value="${this.to_date || ""}" />
+					</div>
+				</div>
+				<div class="teampro-profile">
+					<div class="teampro-avatar">${initials}</div>
+					<div class="teampro-profile-text">
+						<div class="teampro-profile-name">${frappe.utils.escape_html(user)}</div>
 					</div>
 				</div>
 			</div>
@@ -117,13 +155,42 @@ Delite.Inventory = class DeliteInventory {
 	}
 
 	bind_shell_events() {
-		this.page.find(".delite-nav-item").on("click", function () {
+		this.page.find(".teampro-nav-item[data-route]").on("click", function () {
 			const route = JSON.parse($(this).attr("data-route"));
 			frappe.set_route(...route);
 		});
-		this.page.find(".delite-profile").on("click", () => {
+		this.page.find(".teampro-profile").on("click", () => {
 			frappe.set_route("Form", "User", frappe.session.user);
 		});
+	}
+
+	init_datepickers() {
+		const $from = this.page.find(".teampro-date-from");
+		const $to = this.page.find(".teampro-date-to");
+		if (!$from.length) return;
+		$from.on("change", (e) => { this.from_date = e.target.value; this.refresh(); });
+		$to.on("change", (e) => { this.to_date = e.target.value; this.refresh(); });
+
+		const today = frappe.datetime.get_today();
+		frappe.db.get_list("Fiscal Year", {
+			filters: {
+				year_start_date: ["<=", today],
+				year_end_date: [">=", today]
+			},
+			fields: ["year_start_date"],
+			limit: 1
+		}).then((r) => {
+			const fy = r && r[0];
+			this.from_date = fy ? fy.year_start_date : today;
+			this.to_date = today;
+			$from.val(this.from_date);
+			$to.val(this.to_date).trigger("change");
+		});
+	}
+
+	refresh() {
+		this.fetch_material_status();
+		this.fetch_notifications();
 	}
 
 	// -----------------------------------------------------------------
@@ -134,41 +201,52 @@ Delite.Inventory = class DeliteInventory {
 		frappe.call({
 			method: "delite.delite.page.inventory_dashboard.inventory_dashboard.get_dashboard_data",
 			callback: (r) => {
-				if (r.message) this.render_kpis(r.message.kpis);
+				if (r.message) {
+					this.page.find(".teampro-content > .teampro-loading").remove();
+					this.render_kpis(r.message.kpis);
+				}
 			},
-			error: () => {},
+			error: () => {
+				this.page.find(".teampro-content > .teampro-loading").remove();
+			},
 		});
+	}
+
+	fmt_trend(trend, label) {
+		if (!trend || trend === 0) {
+			return `<div class="teampro-kpi-trend teampro-trend-flat"><i class="fa fa-minus"></i> ${label || ""}</div>`;
+		}
+		const positive = trend > 0;
+		const cls = positive ? "teampro-trend-up" : "teampro-trend-down";
+		const icon = positive ? "fa-arrow-up" : "fa-arrow-down";
+		return `<div class="teampro-kpi-trend ${cls}"><i class="fa ${icon}"></i> ${Math.abs(trend)}% ${label || ""}</div>`;
 	}
 
 	render_kpis(k) {
 		const cards = [
 			{ label: "Total Items", data: k.total_items, icon: "fa-cube", color: "#4f7cac" },
 			{ label: "Raw Materials", data: k.raw_materials, icon: "fa-shopping-basket", color: "#7c3aed" },
-			{ label: "Available Stock", data: k.available_stock, icon: "fa-check-square-o", color: "#2a9d8f" },
-			{ label: "Reserved Stock", data: k.reserved_stock, icon: "fa-lock", color: "#f4a261" },
+			{ label: "Stock Value", data: k.stock_value, icon: "fa-inr", color: "#2a9d8f", is_currency: true },
 			{ label: "Low Stock", data: k.low_stock, icon: "fa-arrow-down", color: "#e63946" },
-			{ label: "Stock Value", data: k.stock_value, icon: "fa-inr", color: "#4f7cac" },
 		];
 		const html = `
-			<div class="delite-kpi-row" style="grid-template-columns: repeat(6, 1fr);">
+			<div class="teampro-kpi-grid">
 				${cards.map((c) => `
-					<div class="delite-kpi-card">
-						<div class="delite-kpi-top">
-							<div class="delite-kpi-icon" style="background: ${c.color}1f; color: ${c.color};">
-								<i class="fa ${c.icon}"></i>
-							</div>
-							<div class="delite-kpi-label">${c.label}</div>
+					<div class="teampro-kpi-card">
+						<div class="teampro-kpi-icon" style="background: ${c.color}1f; color: ${c.color};">
+							<i class="fa ${c.icon}"></i>
 						</div>
-						<div class="delite-kpi-value">${c.data.is_currency ? frappe.format(c.data.value, { fieldtype: "Currency" }) : c.data.value}</div>
-						<div class="delite-kpi-trend delite-trend-flat">${c.data.trend_label}</div>
+						<div class="teampro-kpi-label">${c.label}</div>
+						<div class="teampro-kpi-value">${c.is_currency ? frappe.format(c.data.value, { fieldtype: "Currency" }) : c.data.value}</div>
+						${this.fmt_trend(c.data.trend, c.data.trend_label)}
 					</div>
 				`).join("")}
 			</div>
 		`;
-		if (this.page.find(".delite-kpi-row").length) {
-			this.page.find(".delite-kpi-row").replaceWith(html);
+		if (this.page.find(".teampro-kpi-grid").length) {
+			this.page.find(".teampro-kpi-grid").replaceWith(html);
 		} else {
-			this.page.find(".delite-content").prepend(html);
+			this.page.find(".teampro-content").prepend(html);
 		}
 	}
 
@@ -177,24 +255,24 @@ Delite.Inventory = class DeliteInventory {
 	// -----------------------------------------------------------------
 
 	load_body() {
-		const $content = this.page.find(".delite-content");
+		const $content = this.page.find(".teampro-content");
 		$content.append(`
-			<div class="delite-inv-body">
-				<div class="delite-inv-main">
-					<div class="delite-sched-header" style="padding: 0 0 12px 0;">
-						<div class="delite-sched-title"><i class="fa fa-shopping-basket"></i> Raw Material Status</div>
-						<div class="delite-search delite-crm-search">
+			<div class="teampro-inv-body">
+				<div class="teampro-inv-main">
+					<div class="teampro-inv-header">
+						<div class="teampro-section-title"><i class="fa fa-shopping-basket"></i> Raw Material Status</div>
+						<div class="teampro-search teampro-inv-search">
 							<i class="fa fa-search"></i>
-							<input type="text" placeholder="Search material..." class="delite-search-input" />
+							<input type="text" placeholder="Search material..." class="teampro-search-input" />
 						</div>
 					</div>
-					<div class="delite-inv-table-wrap"></div>
+					<div class="teampro-inv-table-wrap"></div>
 				</div>
-				<div class="delite-inv-side">
-					<div class="delite-sched-header" style="padding: 0 0 12px 0;">
-						<div class="delite-sched-title"><i class="fa fa-bell"></i> RM Notifications</div>
+				<div class="teampro-inv-side">
+					<div class="teampro-inv-header">
+						<div class="teampro-section-title"><i class="fa fa-bell"></i> RM Notifications</div>
 					</div>
-					<div class="delite-inv-notifications"></div>
+					<div class="teampro-inv-notifications"></div>
 				</div>
 			</div>
 		`);
@@ -205,7 +283,7 @@ Delite.Inventory = class DeliteInventory {
 
 	bind_body_events() {
 		let debounce;
-		this.page.find(".delite-inv-main .delite-search-input").on("keyup", (e) => {
+		this.page.find(".teampro-inv-search .teampro-search-input").on("keyup", (e) => {
 			clearTimeout(debounce);
 			const val = e.target.value;
 			debounce = setTimeout(() => {
@@ -220,25 +298,25 @@ Delite.Inventory = class DeliteInventory {
 	// -----------------------------------------------------------------
 
 	fetch_material_status() {
-		const $wrap = this.page.find(".delite-inv-table-wrap");
-		$wrap.html(`<div class="delite-loading" style="padding: 60px 0;"><div class="delite-spinner"></div></div>`);
+		const $wrap = this.page.find(".teampro-inv-table-wrap");
+		$wrap.html(`<div class="teampro-loading" style="padding: 60px 0;"><div class="teampro-spinner"></div></div>`);
 
 		frappe.call({
 			method: "delite.delite.page.inventory_dashboard.inventory_dashboard.get_raw_material_status",
-			args: { search: this.search },
+			args: { search: this.search, from_date: this.from_date, to_date: this.to_date },
 			callback: (r) => {
 				if (r.message) this.render_material_table(r.message.rows);
 			},
 			error: () => {
-				$wrap.html(`<div class="delite-recent-empty">Couldn't load raw material status.</div>`);
+				$wrap.html(`<div class="teampro-empty">Couldn't load raw material status.</div>`);
 			},
 		});
 	}
 
 	render_material_table(rows) {
-		const $wrap = this.page.find(".delite-inv-table-wrap");
+		const $wrap = this.page.find(".teampro-inv-table-wrap");
 		if (!rows.length) {
-			$wrap.html(`<div class="delite-section delite-recent-empty">No upcoming scheduled demand to check stock against.</div>`);
+			$wrap.html(`<div class="teampro-section teampro-empty">No upcoming scheduled demand to check stock against.</div>`);
 			return;
 		}
 		const status_meta = {
@@ -247,22 +325,29 @@ Delite.Inventory = class DeliteInventory {
 			red: { color: "#e63946", label: "Shortage" },
 		};
 		$wrap.html(`
-			<div class="delite-section delite-table-section">
-				<table class="delite-table">
+			<div class="teampro-section teampro-table-section">
+				<table class="teampro-table">
 					<thead>
-						<tr><th>Material</th><th>Required</th><th>Available</th><th>Reserved</th><th>Shortage</th><th>Status</th></tr>
+						<tr>
+							<th>Material</th>
+							<th>Required</th>
+							<th>Available</th>
+							<th>Reserved</th>
+							<th>Shortage</th>
+							<th>Status</th>
+						</tr>
 					</thead>
 					<tbody>
 						${rows.map((m) => {
 							const meta = status_meta[m.status];
 							return `
 								<tr>
-									<td><strong>${frappe.utils.escape_html(m.item_name)}</strong><div class="delite-table-subtext">${m.item_code} · ${frappe.utils.escape_html(m.warehouse || "-")}</div></td>
-									<td>${m.required_qty} ${frappe.utils.escape_html(m.uom || "")}</td>
-									<td>${m.available_qty}</td>
-									<td>${m.reserved_qty}</td>
-									<td class="${m.shortage_qty > 0 ? "delite-text-danger" : ""}"><strong>${m.shortage_qty}</strong></td>
-									<td><span class="delite-status-badge" style="background:${meta.color};">${meta.label}</span></td>
+									<td><strong>${frappe.utils.escape_html(m.item_name)}</strong><div class="teampro-table-subtext">${m.item_code} · ${frappe.utils.escape_html(m.warehouse || "-")}</div></td>
+									<td>${Number(m.required_qty || 0).toFixed(2)} ${frappe.utils.escape_html(m.uom || "")}</td>
+									<td>${Number(m.available_qty || 0).toFixed(2)}</td>
+									<td>${Number(m.reserved_qty || 0).toFixed(2)}</td>
+									<td class="${m.shortage_qty > 0 ? "teampro-text-danger" : ""}"><strong>${Number(m.shortage_qty || 0).toFixed(2)}</strong></td>
+									<td><span class="teampro-status-badge" style="background:${meta.color};">${meta.label}</span></td>
 								</tr>
 							`;
 						}).join("")}
@@ -277,49 +362,156 @@ Delite.Inventory = class DeliteInventory {
 	// -----------------------------------------------------------------
 
 	fetch_notifications() {
-		const $wrap = this.page.find(".delite-inv-notifications");
-		$wrap.html(`<div class="delite-loading" style="padding: 40px 0;"><div class="delite-spinner"></div></div>`);
+		const $wrap = this.page.find(".teampro-inv-notifications");
+		$wrap.html(`<div class="teampro-loading" style="padding: 40px 0;"><div class="teampro-spinner"></div></div>`);
 
 		frappe.call({
 			method: "delite.delite.page.inventory_dashboard.inventory_dashboard.get_rm_notifications",
+			args: { from_date: this.from_date, to_date: this.to_date },
 			callback: (r) => {
 				if (r.message) this.render_notifications(r.message.rows);
 			},
 			error: () => {
-				$wrap.html(`<div class="delite-recent-empty">Couldn't load notifications.</div>`);
+				$wrap.html(`<div class="teampro-empty">Couldn't load notifications.</div>`);
 			},
 		});
 	}
 
 	render_notifications(rows) {
-		const $wrap = this.page.find(".delite-inv-notifications");
+		const $wrap = this.page.find(".teampro-inv-notifications");
 		if (!rows.length) {
-			$wrap.html(`<div class="delite-section delite-recent-empty">No orders are fully stocked yet.</div>`);
+			$wrap.html(`<div class="teampro-section teampro-empty">No orders are fully stocked yet.</div>`);
 			return;
 		}
 		$wrap.html(
 			rows.map((n) => `
-				<div class="delite-notif-card">
-					<div class="delite-notif-header">
-						<span class="delite-status-badge" style="background:#2a9d8f;">RM READY</span>
-						<span class="delite-notif-date">${frappe.datetime.str_to_user(n.schedule_date)}</span>
+				<div class="teampro-notif-card">
+					<div class="teampro-notif-header">
+						<span class="teampro-status-badge" style="background:#2a9d8f;">RM READY</span>
+						<span class="teampro-notif-date">${frappe.datetime.str_to_user(n.schedule_date)}</span>
 					</div>
-					<div class="delite-notif-order">${n.sales_order} · ${frappe.utils.escape_html(n.customer_name)}</div>
-					<div class="delite-notif-dish">${frappe.utils.escape_html(n.dish)}</div>
-					<div class="delite-notif-meta">
+					<div class="teampro-notif-order">${n.sales_order} · ${frappe.utils.escape_html(n.customer_name)}</div>
+					<div class="teampro-notif-dish">${frappe.utils.escape_html(n.dish)}</div>
+					<div class="teampro-notif-meta">
 						<span>Required Qty: <strong>${n.qty}</strong></span>
 						<span>${frappe.utils.escape_html(n.project_warehouse || "-")}</span>
 					</div>
-					<button class="btn btn-sm delite-btn-primary delite-start-cooking-btn" data-so="${n.sales_order}">
+					<button class="btn btn-sm teampro-btn-primary teampro-start-cooking-btn"
+						data-sales-order="${frappe.utils.escape_html(n.sales_order)}"
+						data-sales-order-item="${frappe.utils.escape_html(n.sales_order_item || "")}"
+						data-dish="${frappe.utils.escape_html(n.dish)}"
+						data-qty="${n.qty}"
+						data-warehouse="${frappe.utils.escape_html(n.project_warehouse || "")}"
+						data-customer-name="${frappe.utils.escape_html(n.customer_name || "")}">
 						<i class="fa fa-fire"></i> Start Cooking
 					</button>
 				</div>
 			`).join("")
 		);
-		$wrap.find(".delite-start-cooking-btn").on("click", (e) => {
-			// Production/Cooking module isn't a dedicated DELITE page yet -
-			// route into the Work Order list scoped to this Sales Order.
-			frappe.set_route("List", "Work Order", { sales_order: $(e.currentTarget).data("so") });
+		$wrap.find(".teampro-start-cooking-btn").on("click", (e) => {
+			const $btn = $(e.currentTarget);
+			this.open_cooking_dialog({
+				sales_order: $btn.data("sales-order"),
+				sales_order_item: $btn.data("sales-order-item"),
+				item_code: $btn.data("dish"),
+				qty: $btn.data("qty"),
+				warehouse: $btn.data("warehouse"),
+				customer_name: $btn.data("customer-name") || "",
+			});
 		});
+	}
+
+	open_cooking_dialog(row) {
+		const dialog = new frappe.ui.Dialog({
+			title: __("Start Cooking"),
+			fields: [
+				{
+					fieldtype: "Link",
+					fieldname: "sales_order",
+					label: __("Sales Order"),
+					options: "Sales Order",
+					default: row.sales_order,
+					reqd: 1,
+					change: () => {
+						const so = dialog.get_value("sales_order");
+						if (so) {
+							frappe.db.get_value("Sales Order", so, "customer_name", (r) => {
+								if (r && r.customer_name) {
+									dialog.set_value("customer_name", r.customer_name);
+								}
+							});
+						}
+					},
+				},
+				{
+					fieldtype: "Data",
+					fieldname: "customer_name",
+					label: __("Customer"),
+					read_only: 1,
+					default: row.customer_name || "",
+				},
+				{
+					fieldtype: "Link",
+					fieldname: "item_code",
+					label: __("Item / Dish"),
+					options: "Item",
+					default: row.item_code,
+					reqd: 1,
+				},
+				{
+					fieldtype: "Float",
+					fieldname: "qty",
+					label: __("Quantity (Meals)"),
+					default: row.qty,
+					reqd: 1,
+				},
+				{
+					fieldtype: "Read Only",
+					fieldname: "warehouse",
+					label: __("Project Warehouse"),
+					default: row.warehouse || "",
+				},
+				{
+					fieldtype: "Section Break",
+				},
+				{
+					fieldtype: "HTML",
+					fieldname: "rm_preview",
+					options: `<div class="teampro-cook-rm-preview" style="color:#888; font-size:12px; padding:8px 0;">
+						<i class="fa fa-info-circle"></i> On submit, a Work Order and Manufacture Stock Entry will be created automatically.
+					</div>`,
+				},
+			],
+			primary_action_label: __("Cook & Create Stock Entry"),
+			primary_action: (values) => {
+				dialog.hide();
+				frappe.call({
+					method: "delite.delite.page.cooking_dashboard.cooking_dashboard.cook_dish",
+					args: {
+						sales_order: values.sales_order,
+						sales_order_item: row.sales_order_item,
+						item_code: values.item_code,
+						qty: values.qty,
+						warehouse: values.warehouse,
+					},
+					freeze: true,
+					freeze_message: __("Cooking and creating stock entry..."),
+					callback: (r) => {
+						if (r.message) {
+							frappe.show_alert({
+								message: __("Cooked — Work Order: {0}, Stock Entry: {1}", [r.message.work_order, r.message.stock_entry]),
+								indicator: "green",
+							});
+							this.fetch_material_status();
+							this.fetch_notifications();
+						}
+					},
+					error: () => {
+						frappe.show_alert({ message: __("Could not cook the dish"), indicator: "red" });
+					},
+				});
+			},
+		});
+		dialog.show();
 	}
 };

@@ -1,37 +1,20 @@
 frappe.pages["scheduling-dashboard"].on_page_load = function (wrapper) {
 	frappe.ui.make_app_page({
 		parent: wrapper,
-		title: __("DELITE Scheduling"),
+		title: __("TEAMPRO Scheduling"),
 		single_column: true,
 	});
 
-	new Delite.Scheduling(wrapper);
+	new TeamproScheduling(wrapper);
 };
 
-Delite = window.Delite || {};
-
-Delite.NAV_ITEMS = Delite.NAV_ITEMS || [
-	{ label: "Dashboard", icon: "fa-home", route: ["management-dashboard"] },
-	{ label: "CRM", icon: "fa-users", route: ["crm-dashboard"] },
-	{ label: "Menu Setup", icon: "fa-cutlery", route: ["menu-setup-dashboard"] },
-	{ label: "Sales & Orders", icon: "fa-shopping-cart", route: ["sales-dashboard"] },
-	{ label: "Scheduling", icon: "fa-calendar", route: ["scheduling-dashboard"] },
-	{ label: "MRP", icon: "fa-cogs", route: ["mrp-dashboard"] },
-	{ label: "Procurement", icon: "fa-shopping-bag", route: ["procurement-dashboard"] },
-	{ label: "Inventory", icon: "fa-cubes", route: ["inventory-dashboard"] },
-	{ label: "Production / Cooking", icon: "fa-fire", route: ["List", "Work Order"] },
-	{ label: "Delivery & Billing", icon: "fa-truck", route: ["List", "Delivery Note"] },
-	{ label: "Finance", icon: "fa-money", route: ["List", "Sales Invoice"] },
-	{ label: "HR & Payroll", icon: "fa-id-card", route: ["List", "Employee"] },
-	{ label: "Reports", icon: "fa-bar-chart", route: ["List", "Report"] },
-];
-
-Delite.Scheduling = class DeliteScheduling {
+TeamproScheduling = class TeamproScheduling {
 	constructor(wrapper) {
 		this.wrapper = $(wrapper);
 		this.page = this.wrapper.find(".layout-main-section");
 		this.week_start = null; // server picks current week's Monday if null
 		this.search = "";
+		this.filter_status = "";
 		this.render();
 	}
 
@@ -60,16 +43,40 @@ Delite.Scheduling = class DeliteScheduling {
 	}
 
 	bind_route_cleanup() {
-		if (Delite._sched_cleanup_bound) return;
-		Delite._sched_cleanup_bound = true;
+		if (window._teampro_scheduling_cleanup_bound) return;
+		window._teampro_scheduling_cleanup_bound = true;
+
+		const DASHBOARDS = ["management-dashboard", "crm-dashboard", "menu-setup-dashboard", "sales-dashboard", "scheduling-dashboard", "mrp-dashboard", "procurement-dashboard", "inventory-dashboard", "cooking-dashboard", "delivery-billing-dashboard", "finance-dashboard", "hr-payroll-dashboard", "reports-dashboard", "settings-dashboard"];
+
+		const ensure_list_style = () => {
+			if (!$("#teampro-list-style").length) {
+				$("<style id='teampro-list-style'>")
+					.text(`
+						body.teampro-list-fullscreen .body-sidebar-container,
+						body.teampro-list-fullscreen .body-sidebar,
+						body.teampro-list-fullscreen .workspace-sidebar,
+						body.teampro-list-fullscreen .standard-sidebar-wrapper {
+							display: none !important;
+						}
+					`)
+					.appendTo("head");
+			}
+		};
 
 		const apply = () => {
 			const route = frappe.get_route_str();
-			if (route === "scheduling-dashboard" || route === "management-dashboard" || route === "crm-dashboard" || route === "sales-dashboard") {
-				$("body").addClass("teampro-fullscreen");
+			const is_dashboard = DASHBOARDS.includes(route);
+			ensure_list_style();
+
+			if (is_dashboard) {
+				$("body").removeClass("teampro-list-fullscreen").addClass("teampro-fullscreen");
 				$("#navbar, .navbar, .body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper, .page-head, .layout-side-section").hide();
+			} else if (route.startsWith("List/") || route.startsWith("Form/")) {
+				$("body").removeClass("teampro-fullscreen").addClass("teampro-list-fullscreen");
+				$("#navbar, .navbar, .page-head, .layout-side-section").show();
+				$(".body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper").hide();
 			} else {
-				$("body").removeClass("teampro-fullscreen");
+				$("body").removeClass("teampro-fullscreen teampro-list-fullscreen");
 				$("#navbar, .navbar, .body-sidebar-container, .body-sidebar, .workspace-sidebar, .standard-sidebar-wrapper, .page-head, .layout-side-section").show();
 			}
 		};
@@ -87,13 +94,21 @@ Delite.Scheduling = class DeliteScheduling {
 		return `
 			<div class="teampro-logo"><img src="/assets/delite/TEAMPRO_New.png" alt="TEAMPRO" style="width: 120px; height: auto;" /></div>
 			<nav class="teampro-nav">
-				${Delite.NAV_ITEMS.map((item) => `
-					<div class="teampro-nav-item ${item.label === "Scheduling" ? "active" : ""}" data-route='${JSON.stringify(item.route)}'>
-						<i class="fa ${item.icon}"></i> <span>${item.label}</span>
-					</div>
-				`).join("")}
+				<div class="teampro-nav-item" data-route='["management-dashboard"]'><i class="fa fa-home"></i> <span>Dashboard</span></div>
+				<div class="teampro-nav-item" data-route='["crm-dashboard"]'><i class="fa fa-users"></i> <span>CRM</span></div>
+				<div class="teampro-nav-item" data-route='["menu-setup-dashboard"]'><i class="fa fa-cutlery"></i> <span>Menu Setup</span></div>
+				<div class="teampro-nav-item" data-route='["sales-dashboard"]'><i class="fa fa-shopping-cart"></i> <span>Sales & Orders</span></div>
+				<div class="teampro-nav-item active" data-route='["scheduling-dashboard"]'><i class="fa fa-calendar"></i> <span>Scheduling</span></div>
+				<div class="teampro-nav-item" data-route='["mrp-dashboard"]'><i class="fa fa-cogs"></i> <span>MRP</span></div>
+				<div class="teampro-nav-item" data-route='["procurement-dashboard"]'><i class="fa fa-shopping-bag"></i> <span>Procurement</span></div>
+				<div class="teampro-nav-item" data-route='["inventory-dashboard"]'><i class="fa fa-cubes"></i> <span>Inventory</span></div>
+				<div class="teampro-nav-item" data-route='["cooking-dashboard"]'><i class="fa fa-fire"></i> <span>Production / Cooking</span></div>
+				<div class="teampro-nav-item" data-route='["delivery-billing-dashboard"]'><i class="fa fa-truck"></i> <span>Delivery & Billing</span></div>
+				<div class="teampro-nav-item" data-route='["finance-dashboard"]'><i class="fa fa-money"></i> <span>Finance</span></div>
+				<div class="teampro-nav-item" data-route='["hr-payroll-dashboard"]'><i class="fa fa-id-card"></i> <span>HR & Payroll</span></div>
+				<div class="teampro-nav-item" data-route='["reports-dashboard"]'><i class="fa fa-bar-chart"></i> <span>Reports</span></div>
 			</nav>
-			<div class="teampro-nav-item teampro-settings-item" data-route='["Workspaces"]'>
+			<div class="teampro-nav-item teampro-settings-item" data-route='["settings-dashboard"]'>
 				<i class="fa fa-cog"></i> <span>Settings</span>
 			</div>
 		`;
@@ -105,8 +120,7 @@ Delite.Scheduling = class DeliteScheduling {
 
 		return `
 			<div class="teampro-topbar-left">
-				<div class="teampro-title">Scheduling</div>
-				<div class="teampro-subtitle">Allocate open order quantity to production dates</div>
+				<div class="teampro-title">Scheduling Board</div>
 			</div>
 			<div class="teampro-topbar-right">
 				<div class="teampro-profile">
@@ -133,7 +147,7 @@ Delite.Scheduling = class DeliteScheduling {
 	load_board() {
 		frappe.call({
 			method: "delite.delite.page.scheduling_dashboard.scheduling_dashboard.get_schedule_board",
-			args: { week_start: this.week_start, search: this.search },
+			args: { week_start: this.week_start, search: this.search, filter_status: this.filter_status },
 			callback: (r) => {
 				if (r.message) this.render_board(r.message);
 			},
@@ -178,6 +192,7 @@ Delite.Scheduling = class DeliteScheduling {
 						<i class="fa fa-search"></i>
 						<input type="text" placeholder="Search customer..." class="teampro-search-input" />
 					</div>
+					<button class="btn btn-sm teampro-btn-secondary teampro-filter-btn"><i class="fa fa-filter"></i> Filter</button>
 					<button class="btn btn-sm teampro-btn-primary teampro-add-schedule-btn"><i class="fa fa-plus"></i> Add Schedule</button>
 				</div>
 			</div>
@@ -224,7 +239,7 @@ Delite.Scheduling = class DeliteScheduling {
 						<span class="teampro-day-qty ${flt(row.day_qty[d]) > 0 ? "has-value" : ""}">${flt(row.day_qty[d]) || ""}</span>
 					</td>
 				`).join("")}
-				<td class="teampro-sched-qty"><strong>${row.scheduled_qty}</strong></td>
+				<td class="teampro-sched-qty" data-row="${row.row_name}"><strong>${row.scheduled_qty}</strong></td>
 				<td class="teampro-open-qty"><strong>${row.open_qty}</strong></td>
 			</tr>
 		`;
@@ -249,7 +264,11 @@ Delite.Scheduling = class DeliteScheduling {
 
 		$content.find(".teampro-add-schedule-btn").on("click", () => this.open_add_schedule_dialog());
 
+		$content.find(".teampro-filter-btn").on("click", () => this.open_filter_dialog());
+
 		$content.find(".teampro-day-cell").on("click", (e) => this.edit_cell($(e.currentTarget)));
+
+		$content.find(".teampro-sched-qty").on("click", (e) => this.show_schedule_detail($(e.currentTarget)));
 	}
 
 	edit_cell($cell) {
@@ -313,6 +332,49 @@ Delite.Scheduling = class DeliteScheduling {
 		});
 	}
 
+	show_schedule_detail($cell) {
+		const row_name = $cell.data("row");
+		if (!row_name) return;
+
+		frappe.call({
+			method: "delite.delite.page.scheduling_dashboard.scheduling_dashboard.get_schedules_for_row",
+			args: { sales_order_item: row_name },
+			callback: (r) => {
+				const schedules = r.message || [];
+				const rows = schedules.map((s) => `
+					<tr>
+						<td>${frappe.datetime.str_to_user(s.schedule_date)}</td>
+						<td style="text-align:right;font-weight:600;">${flt(s.qty)}</td>
+					</tr>
+				`).join("");
+
+				const html = `
+					<table class="table table-bordered" style="margin:0;">
+						<thead>
+							<tr>
+								<th>${__("Schedule Date")}</th>
+								<th style="text-align:right;">${__("Qty")}</th>
+							</tr>
+						</thead>
+						<tbody>
+							${rows || `<tr><td colspan="2" style="text-align:center;color:#94a3b8;">${__("No schedules found.")}</td></tr>`}
+						</tbody>
+					</table>
+				`;
+
+				const dialog = new frappe.ui.Dialog({
+					title: __("Scheduled Quantities"),
+					fields: [
+						{ fieldname: "html", fieldtype: "HTML", options: html },
+					],
+					primary_action_label: __("Close"),
+					primary_action: () => dialog.hide(),
+				});
+				dialog.show();
+			},
+		});
+	}
+
 	open_add_schedule_dialog() {
 		if (!this.data || !this.data.rows.length) {
 			frappe.msgprint(__("No open order lines available to schedule."));
@@ -357,6 +419,28 @@ Delite.Scheduling = class DeliteScheduling {
 						this.load_board();
 					},
 				});
+			},
+		});
+		dialog.show();
+	}
+
+	open_filter_dialog() {
+		const dialog = new frappe.ui.Dialog({
+			title: __("Filter Orders"),
+			fields: [
+				{
+					fieldtype: "Select",
+					fieldname: "status",
+					label: __("Status"),
+					options: ["", "Open", "Partially Scheduled", "Fully Scheduled"],
+					default: this.filter_status || "",
+				},
+			],
+			primary_action_label: __("Apply"),
+			primary_action: (values) => {
+				this.filter_status = values.status;
+				dialog.hide();
+				this.load_board();
 			},
 		});
 		dialog.show();
